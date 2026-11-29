@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, PartyPopper } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { todayIST } from "@/lib/dates";
-import { can } from "@/lib/permissions";
 import { rupees } from "@/lib/rules";
 import { INTERVIEW_KINDS, STAGES } from "@/lib/values";
 import { ago, day, PlanSummary, when } from "@/components/hire";
-import { Empty, Flag, Panel, Row, Rows, TextLink } from "@/components/kit";
-import { Badge, buttonClass, PageHeader } from "@/components/ui";
+import { AllClear, Flag, Panel, Row, Rows, TextLink } from "@/components/kit";
+import { Badge, PageHeader } from "@/components/ui";
 import { today } from "@/server/today";
 
 export const metadata: Metadata = { title: "Today" };
@@ -52,13 +51,11 @@ export default async function TodayPage() {
         </Link>
       ) : null}
       {nothing ? (
-        <Empty icon={<PartyPopper size={18} />} action={can(user, "roles.edit") ? <Link href="/roles/new" className={buttonClass("primary", undefined, "sm")}>Open a role</Link> : null}>
-          You&apos;re all caught up.
-        </Empty>
+        <AllClear>All clear for today.</AllClear>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-2">
+        <div className="stagger grid items-start gap-5 lg:grid-cols-2">
           {t.owed.length ? (
-            <Panel title="Scorecards you owe" tone="bad" count={t.owed.length} action={<TextLink href="/interviews">All</TextLink>}>
+            <Panel pane title="Scorecards you owe" tone="bad" count={t.owed.length} action={<TextLink href="/interviews">All</TextLink>}>
               <Rows>
                 {t.owed.map((r) => (
                   <Row
@@ -73,7 +70,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.upcoming.length ? (
-            <Panel title="Your interviews" count={t.upcoming.length} action={<TextLink href="/interviews">All</TextLink>}>
+            <Panel pane title="Your interviews" count={t.upcoming.length} action={<TextLink href="/interviews">All</TextLink>}>
               <Rows>
                 {t.upcoming.slice(0, 8).map((r) => (
                   <Row
@@ -89,7 +86,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.toApprove.length ? (
-            <Panel title="Offers to approve" tone="bad" count={t.toApprove.length} action={<TextLink href="/offers">Offers</TextLink>}>
+            <Panel pane title="Offers to approve" tone="bad" count={t.toApprove.length} action={<TextLink href="/offers">Offers</TextLink>}>
               <Rows>
                 {t.toApprove.map(({ o, c, r, a }) => (
                   <Row key={o.id} href={`/applications/${a.id}`} title={`${c.fullName} · ${r.title}`} why={o.approvalReasons[0] ?? ""} meta={`${rupees(o.monthlyPay)}/mo`} />
@@ -98,7 +95,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.toSend.length || t.waitingAnswer.length || t.handOver.length ? (
-            <Panel title="Offers in flight" count={t.toSend.length + t.waitingAnswer.length + t.handOver.length} action={<TextLink href="/offers">Offers</TextLink>}>
+            <Panel pane title="Offers in flight" count={t.toSend.length + t.waitingAnswer.length + t.handOver.length} action={<TextLink href="/offers">Offers</TextLink>}>
               <Rows>
                 {t.toSend.map(({ o, c, a }) => (
                   <Row key={o.id} href={`/applications/${a.id}`} title={c.fullName} why="Approved: send the offer" meta={<Flag tone="warn">to send</Flag>} />
@@ -113,7 +110,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.referralsLate.length ? (
-            <Panel title="Referrals waiting too long" tone="warn" count={t.referralsLate.length} action={<TextLink href="/referrals">Inbox</TextLink>}>
+            <Panel pane title="Referrals waiting too long" tone="warn" count={t.referralsLate.length} action={<TextLink href="/referrals">Inbox</TextLink>}>
               <Rows>
                 {t.referralsLate.slice(0, 6).map((r) => (
                   <Row key={r.referralId} href="/referrals" title={r.candidateName} why={`From ${r.referrerName ?? "an employee"}${r.role ? ` for ${r.role.code}` : ""}`} meta={ago(r.createdAt)} />
@@ -122,7 +119,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.stuck.length ? (
-            <Panel title="Stuck" description="In one stage longer than they should be. Move them on or close them." count={t.stuck.length}>
+            <Panel pane title="Stuck" description="In one stage longer than they should be. Move them on or close them." count={t.stuck.length}>
               <Rows>
                 {t.stuck.slice(0, 10).map(({ a, name, roleCode }) => (
                   <Row key={a.id} href={`/applications/${a.id}`} title={name} why={`${roleCode} · ${STAGES[a.stage]}`} meta={<Flag tone="warn">{ago(a.stageChangedAt).replace(" ago", "")}</Flag>} />
@@ -131,7 +128,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.campus.followUps.length || t.campus.drives.length ? (
-            <Panel title="Campus" count={t.campus.followUps.length + t.campus.drives.length} action={<TextLink href="/universities">Universities</TextLink>}>
+            <Panel pane title="Campus" count={t.campus.followUps.length + t.campus.drives.length} action={<TextLink href="/universities">Universities</TextLink>}>
               <Rows>
                 {t.campus.drives.map(({ c, uniName }) => (
                   <Row key={c.id} href={`/cohorts/${c.id}`} title={`${c.name} at ${uniName}`} why={`Campus drive · target ${c.target}`} meta={day(c.driveOn)} />
@@ -143,7 +140,7 @@ export default async function TodayPage() {
             </Panel>
           ) : null}
           {t.erase.length ? (
-            <Panel title="Past their retention date" description="Not hired, and kept as long as the setting allows. Erase them (DPDP)." count={t.erase.length}>
+            <Panel pane title="Past their retention date" description="Not hired, and kept as long as the setting allows. Erase them (DPDP)." count={t.erase.length}>
               <Rows>
                 {t.erase.slice(0, 6).map((c) => (
                   <Row key={c.id} href={`/candidates/${c.id}`} title={c.name} why={c.code} meta={day(c.retainUntil)} />

@@ -23,6 +23,19 @@ export function cvProblem(file: File | null): string | null {
   return null;
 }
 
+/**
+ * The browser says what type a file is; the bytes say what it really is. A PDF starts with "%PDF-", a .docx is a zip
+ * ("PK\x03\x04"). Anything else is refused, whatever its name or claimed type.
+ */
+export async function cvContentProblem(file: File | null): Promise<string | null> {
+  if (!file || file.size === 0) return null;
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  const ascii = String.fromCharCode(...head);
+  if (file.type === "application/pdf" && ascii === "%PDF-") return null;
+  if (CV_TYPES[file.type] === "docx" && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) return null;
+  return "That file isn't a real PDF or Word document.";
+}
+
 export async function storeCv(candidateCode: string, file: File) {
   const ext = CV_TYPES[file.type];
   const res = await put(`cv/${candidateCode}/${randomUUID()}.${ext}`, file, { access: "private", contentType: file.type, addRandomSuffix: false });

@@ -140,8 +140,8 @@ export async function moveApplication(viewer: Actor, appId: string, input: { to:
       })
       .where(eq(applications.id, appId));
     await tx.insert(stageEvents).values({ applicationId: appId, fromStage: from, toStage: to, note: [note, override ? `Override: ${override}` : null].filter(Boolean).join(" · ") || null, byId: viewer.id });
-    // Ending an application withdraws any live offer on it.
-    if (!isOpenStage(to)) await tx.update(offers).set({ status: "WITHDRAWN" }).where(and(eq(offers.applicationId, appId), inArray(offers.status, ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"])));
+    // Ending an application, or taking it back out of Offer, withdraws any live offer on it.
+    if (!isOpenStage(to) || (from === "OFFER" && to !== "HIRED")) await tx.update(offers).set({ status: "WITHDRAWN" }).where(and(eq(offers.applicationId, appId), inArray(offers.status, ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"])));
     await refreshRetention(row.c.id, tx);
     await audit({ actorId: viewer.id, action: "application.move", entity: "application", entityId: appId, changes: { stage: { from, to }, ...(override ? { override: { from: null, to: override } } : {}) } }, tx);
   });
@@ -243,6 +243,9 @@ export async function updateInterview(viewer: Actor, id: string, raw: Record<str
   const set: Partial<typeof interviews.$inferInsert> = {};
   if (raw.status !== undefined) {
     if (!is.interviewStatus(raw.status)) throw new HireError("Pick a status.");
+    // A panel member can say it happened or they didn't show; cancelling is the hiring team's call.
+    if (!editor && !["DONE", "NO_SHOW"].includes(raw.status)) throw new HireError("Only the hiring team can cancel or reopen a round.");
+    if (!isOpenStage(row.a.stage)) throw new HireError("This application has ended.");
     set.status = raw.status;
   }
   if (raw.submissionUrl !== undefined) {
@@ -289,6 +292,15 @@ export async function submitFeedback(viewer: Actor, interviewId: string, raw: Re
   if (!row) throw new HireError("That interview no longer exists.");
   const [seat] = await db.select({ id: interviewPanel.id }).from(interviewPanel).where(and(eq(interviewPanel.interviewId, interviewId), eq(interviewPanel.interviewerId, viewer.id))).limit(1);
   if (!seat) throw new HireError("Only the panel gives feedback on this round.");
+  // Conflict of interest, even if the referral was linked after the panel was set.
+  if (row.c.referrerId === viewer.id) throw new HireError("You referred this candidate, so you can't score them.");
+  // Once the decision is made, the scorecards behind it stay as they were.
+  if (!isOpenStage(row.a.stage)) throw new HireError("This application has been decided, so its scorecards are locked.");
+  // You score what you saw: not before the interview, and not an assignment that hasn't come in.
+  if (row.i.status === "CANCELLED" || row.i.status === "NO_SHOW") throw new HireError("This round didn't happen, so there's nothing to score.");
+  if (row.i.kind === "ASSIGNMENT" ? !row.i.submittedAt && row.i.status !== "DONE" : row.i.status !== "DONE" && (!row.i.scheduledAt || row.i.scheduledAt.getTime() > Date.now())) {
+    throw new HireError(row.i.kind === "ASSIGNMENT" ? "Score the assignment once their submission is in." : "Score the interview once it has happened.");
+  }
   const settings = await getSettings();
   const points = scorecardFor(settings, row.i.kind);
   const errors: Record<string, string> = {};
@@ -413,10 +425,14 @@ export async function roleBoard(viewer: Viewer, roleId: string) {
     .select({ applicationId: interviews.applicationId, status: interviews.status, scheduledAt: interviews.scheduledAt, id: interviews.id })
     .from(interviews)
     .where(inArray(interviews.applicationId, rows.map((r) => r.a.id)));
-  const fb = ivs.length ? await db.select({ interviewId: feedback.interviewId, overall: feedback.overall }).from(feedback).where(inArray(feedback.interviewId, ivs.map((i) => i.id))) : [];
+  const fb = ivs.length ? await db.select({ interviewId: feedback.interviewId, authorId: feedback.authorId, overall: feedback.overall }).from(feedback).where(inArray(feedback.interviewId, ivs.map((i) => i.id))) : [];
+  // Independent feedback: where this person still owes a scorecard, they don't see the panel's calls.
+  const seats = ivs.length ? await db.select({ interviewId: interviewPanel.interviewId }).from(interviewPanel).where(and(eq(interviewPanel.interviewerId, viewer.id), inArray(interviewPanel.interviewId, ivs.map((i) => i.id)))) : [];
+  const owes = new Set(seats.map((x) => x.interviewId).filter((id) => !fb.some((f) => f.interviewId === id && f.authorId === viewer.id)));
   return rows.map((r) => {
     const mine = ivs.filter((i) => i.applicationId === r.a.id);
-    const votes = fb.filter((f) => mine.some((i) => i.id === f.interviewId)).map((f) => f.overall);
+    const hidden = mine.some((i) => owes.has(i.id));
+    const votes = hidden ? [] : fb.filter((f) => mine.some((i) => i.id === f.interviewId)).map((f) => f.overall);
     const next = mine.filter((i) => i.status === "SCHEDULED" && i.scheduledAt && i.scheduledAt > new Date()).sort((x, y) => x.scheduledAt!.getTime() - y.scheduledAt!.getTime())[0];
     return { ...r, votes, nextInterview: next?.scheduledAt ?? null };
   });
@@ -440,6 +456,15 @@ export async function draftOffer(viewer: Actor, appId: string, raw: Record<strin
   if (row.r.kind === "INTERN" && !endDate) errors.endDate = "When does the internship end?";
   if (endDate && joiningDate && endDate <= joiningDate) errors.endDate = "Ends before it starts.";
   if (Object.keys(errors).length) throw new HireError("Check the highlighted fields.", errors);
+  const [{ n: hiredOnRole }] = await db.select({ n: sql<number>`count(*)::int` }).from(applications).where(and(eq(applications.roleId, row.r.id), eq(applications.stage, "HIRED")));
+  const [{ n: offersOut }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(offers)
+    .innerJoin(applications, eq(applications.id, offers.applicationId))
+    .where(and(eq(applications.roleId, row.r.id), inArray(offers.status, ["PENDING_APPROVAL", "APPROVED", "SENT"])));
+  if (hiredOnRole + offersOut >= row.r.headcount && !can(viewer, "rules.override")) {
+    throw new HireError(`${row.r.code} hires ${row.r.headcount}: ${hiredOnRole} hired and ${offersOut} offer${offersOut === 1 ? "" : "s"} out already. Raise the headcount, or ask a Hire admin.`);
+  }
   const s = await getSettings();
   const budget = row.r.budgetLineId ? (await budgetLines()).find((b) => b.lineId === row.r.budgetLineId) : undefined;
   const reasons = approvalReasons({
@@ -518,6 +543,8 @@ export async function offerAction(viewer: Actor, offerId: string, action: OfferA
     withdraw: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"],
   };
   if (!allowed[action].includes(o.status)) throw new HireError("That offer has already moved on. Refresh the page.");
+  // Four eyes: whoever made an offer that needs approval can't approve it.
+  if (action === "approve" && o.createdById === viewer.id && !(await getSettings()).allow_self_approval) throw new HireError("You made this offer, so another admin approves it.");
   const next = { approve: "APPROVED", send_back: "WITHDRAWN", sent: "SENT", accepted: "ACCEPTED", declined: "DECLINED", withdraw: "WITHDRAWN" }[action] as typeof o.status;
   const reason = txt(raw.reason, 300);
   if ((action === "declined" || action === "send_back") && !reason) throw new HireError("Say why.", { reason: "Say why." });
@@ -536,6 +563,16 @@ export async function offerAction(viewer: Actor, offerId: string, action: OfferA
       await tx.update(applications).set({ stage: "HIRED", furthestStage: "HIRED", stageChangedAt: new Date(), hiredAt: new Date() }).where(eq(applications.id, row.a.id));
       await tx.insert(stageEvents).values({ applicationId: row.a.id, fromStage: row.a.stage, toStage: "HIRED", note: `Accepted ${o.code}`, byId: viewer.id });
       await tx.update(candidates).set({ retainUntil: null }).where(eq(candidates.id, row.c.id));
+      // Hired here means out of every other process: close their other open applications and offers.
+      const others = await tx
+        .select({ id: applications.id, stage: applications.stage })
+        .from(applications)
+        .where(and(eq(applications.candidateId, row.c.id), sql`${applications.id} <> ${row.a.id}`, sql`${applications.stage} not in ('HIRED','REJECTED','WITHDRAWN')`));
+      for (const x of others) {
+        await tx.update(applications).set({ stage: "WITHDRAWN", withdrawnBy: "US", stageChangedAt: new Date() }).where(eq(applications.id, x.id));
+        await tx.insert(stageEvents).values({ applicationId: x.id, fromStage: x.stage, toStage: "WITHDRAWN", note: `Hired for ${row.r.code}`, byId: viewer.id });
+        await tx.update(offers).set({ status: "WITHDRAWN" }).where(and(eq(offers.applicationId, x.id), inArray(offers.status, ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"])));
+      }
       // A filled role stops taking people.
       const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(applications).where(and(eq(applications.roleId, row.r.id), eq(applications.stage, "HIRED")));
       if (n >= row.r.headcount && row.r.status === "OPEN") await tx.update(roles).set({ status: "FILLED" }).where(eq(roles.id, row.r.id));

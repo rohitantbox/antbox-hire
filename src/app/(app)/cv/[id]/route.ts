@@ -7,9 +7,10 @@ import { getCandidate } from "@/server/candidates";
 import { readCv } from "@/server/files";
 import { referralCv } from "@/server/referrals";
 
+/** PDFs open in the browser; anything else downloads. The type is forced and never sniffed, so a CV can never render as a page. */
 const headers = (mime: string, name: string) => ({
-  "content-type": mime,
-  "content-disposition": `inline; filename="${name.replace(/[^\w.\- ]+/g, "_")}"`,
+  "content-type": mime === "application/pdf" ? mime : "application/octet-stream",
+  "content-disposition": `${mime === "application/pdf" ? "inline" : "attachment"}; filename="${name.replace(/[^\w.\- ]+/g, "_")}"`,
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",
 });

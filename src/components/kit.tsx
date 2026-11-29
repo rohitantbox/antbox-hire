@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./ui";
 
 /**
- * Trail's page building blocks, in AntBox Pit's style: quiet sections over rows that sit on the page,
+ * Hire's page building blocks, in AntBox Pit's style: quiet sections over rows that sit on the page,
  * two-line rows (what it is, then why it matters), and dense number tables where only exceptions are coloured.
  */
 
@@ -29,6 +30,7 @@ export function Panel({
   count,
   tone,
   card = false,
+  pane = false,
   children,
   className,
 }: {
@@ -38,6 +40,8 @@ export function Panel({
   count?: number;
   tone?: Tone;
   card?: boolean;
+  /** A frosted pane (Pit's Home sections): rows sit inside it. */
+  pane?: boolean;
   children: ReactNode;
   className?: string;
 }) {
@@ -54,6 +58,13 @@ export function Panel({
       {action ? <div className="shrink-0 text-[12.5px]">{action}</div> : null}
     </div>
   );
+  if (pane)
+    return (
+      <section className={cn("pane overflow-hidden px-0 pt-4 pb-2", className)}>
+        {head}
+        {children}
+      </section>
+    );
   return card ? (
     <section className={cn("overflow-hidden rounded-[14px] border border-line bg-surface", className)}>
       {head}
@@ -123,12 +134,12 @@ export function Row({
 }) {
   const text = (
     <>
-      <span className={cn("block truncate text-[14.5px] leading-snug font-medium text-ink", muted && "text-ink-2")}>{title}</span>
-      {why ? <span className="mt-0.5 block truncate text-[12.5px] text-muted">{why}</span> : null}
+      <span className={cn("block truncate text-[15px] leading-snug font-medium text-ink", muted && "text-muted")}>{title}</span>
+      {why ? <span className="mt-0.5 block truncate text-[13px] text-muted">{why}</span> : null}
     </>
   );
   return (
-    <li className="group relative flex items-center gap-3.5 rounded-[12px] px-4 py-3 transition-colors hover:bg-surface hover:shadow-[0_0_0_1px_var(--line)] md:px-5 [&+li]:before:absolute [&+li]:before:inset-x-4 [&+li]:before:top-0 [&+li]:before:h-px [&+li]:before:bg-line md:[&+li]:before:inset-x-5 hover:before:opacity-0 [&:hover+li]:before:opacity-0">
+    <li className="group relative flex items-center gap-3.5 rounded-[12px] px-4 py-3.5 transition-colors hover:bg-surface-2/70 md:px-5 [&+li]:before:absolute [&+li]:before:inset-x-4 [&+li]:before:top-0 [&+li]:before:h-px [&+li]:before:bg-line md:[&+li]:before:inset-x-5 hover:before:opacity-0 [&:hover+li]:before:opacity-0">
       {lead}
       {href ? (
         external ? (
@@ -172,4 +183,14 @@ export const td = "border-b border-line px-3.5 py-2.5 text-right text-ink-2 tabu
 export function Num({ value, tone, format = (n: number) => String(n) }: { value: number | null | undefined; tone?: Tone; format?: (n: number) => string }) {
   if (value === null || value === undefined) return <td className={cn(td, "text-line-strong")}>-</td>;
   return <td className={cn(td, value === 0 ? "text-line-strong" : tone ? cn(TEXT[tone], "font-semibold") : undefined)}>{format(value)}</td>;
+}
+
+/** The one green line a section shows when it's clear, instead of an empty box. */
+export function AllClear({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 px-1 text-[13.5px] text-ok">
+      <Check size={15} aria-hidden />
+      {children}
+    </p>
+  );
 }

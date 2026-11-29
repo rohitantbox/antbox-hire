@@ -24,6 +24,7 @@ import { nextCode } from "./codes";
 import { HireError } from "./errors";
 import { send } from "./outbox";
 import { visibleRoleIds } from "./scope";
+import { moveApplication } from "./pipeline";
 
 export type RoleRow = typeof roles.$inferSelect;
 
@@ -121,7 +122,7 @@ export async function createRole(viewer: Viewer & { name: string }, raw: RoleInp
   return row;
 }
 
-export async function updateRole(viewer: Viewer & { name: string }, id: string, raw: RoleInput) {
+export async function updateRole(viewer: Viewer & { name: string; email: string }, id: string, raw: RoleInput) {
   if (!can(viewer, "roles.edit")) throw new HireError("Only recruiters and admins change roles.");
   const [before] = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
   if (!before) throw new HireError("That role no longer exists.");
@@ -138,6 +139,16 @@ export async function updateRole(viewer: Viewer & { name: string }, id: string, 
     await audit({ actorId: viewer.id, action: "role.update", entity: "role", entityId: id, changes: diff(before as unknown as Record<string, unknown>, v) }, tx);
     return r;
   });
+  // Closing a role ends the open applications on it (we pulled out), and the referrers are told.
+  if (v.status === "CLOSED" && before.status !== "CLOSED") {
+    const open = await db
+      .select({ id: applications.id, stage: applications.stage })
+      .from(applications)
+      .where(and(eq(applications.roleId, id), sql`${applications.stage} not in ('HIRED','REJECTED','WITHDRAWN')`));
+    for (const a of open) {
+      await moveApplication(viewer, a.id, { to: "WITHDRAWN", withdrawnBy: "US", note: `Role closed${txt(raw.closedReason, 300) ? `: ${txt(raw.closedReason, 300)}` : ""}` }).catch((e) => console.error("closing application failed", a.id, e));
+    }
+  }
   if (before.referralsOpen || row.referralsOpen) await publishToPeople(row, viewer.name);
   return row;
 }

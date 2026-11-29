@@ -20,7 +20,7 @@ export function SearchButton({ className }: { className?: string }) {
     <button type="button" onClick={openSearch} className={cn("flex h-8 w-full items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-[13px] whitespace-nowrap text-muted hover:text-ink", className)}>
       <Search size={15} aria-hidden />
       <span className="flex-1 text-left">Search</span>
-      <kbd className="rounded border border-line px-1.5 text-[11px]">⌘K</kbd>
+      <kbd className="inline-flex h-[18px] items-center rounded-[4px] border border-line-strong bg-surface-2 px-1 text-[10.5px] font-medium text-muted">⌘K</kbd>
     </button>
   );
 }
@@ -88,7 +88,7 @@ export function CommandPalette({ actions }: { actions: QuickAction[] }) {
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[12vh]" onClick={() => setOpen(false)}>
-      <div role="dialog" aria-label="Search" className="w-full max-w-xl overflow-hidden rounded-[16px] border border-line bg-surface shadow-lg" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-label="Search" className="glass-strong animate-pop-in w-full max-w-xl overflow-hidden rounded-[14px]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 border-b border-line px-4">
           <Search size={16} className="text-muted" aria-hidden />
           <input
@@ -106,7 +106,7 @@ export function CommandPalette({ actions }: { actions: QuickAction[] }) {
               }
               if (e.key === "Enter" && items[active]) go(items[active].href);
             }}
-            placeholder="A candidate, role, university, or what you want to do"
+            placeholder="Search or do…"
             className="h-12 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-muted"
           />
         </div>

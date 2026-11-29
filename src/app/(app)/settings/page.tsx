@@ -49,8 +49,9 @@ export default async function SettingsPage() {
               <Field name="pit_space" label="Pit space for hiring to-dos">
                 <Input id="pit_space" name="pit_space" defaultValue={s.pit_space} />
               </Field>
-              <div className="flex items-end">
+              <div className="space-y-3 sm:col-span-2">
                 <Checkbox name="approve_all_fte" defaultChecked={s.approve_all_fte} label="Full-time and consultant offers always need approval" />
+                <Checkbox name="allow_self_approval" defaultChecked={s.allow_self_approval} label="An admin may approve an offer they made" hint="Off: another admin approves it (four eyes). Turn on only while there's one admin." />
               </div>
             </div>
           </ActionForm>

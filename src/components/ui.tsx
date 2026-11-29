@@ -13,15 +13,15 @@ type ButtonVariant = "primary" | "strong" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-brand text-on-brand shadow-sm hover:bg-brand-strong dark:hover:bg-brand/90 border border-transparent",
-  strong: "bg-strong text-on-strong shadow-sm hover:opacity-90 border border-transparent",
-  secondary: "bg-surface text-ink border border-line shadow-sm hover:bg-surface-2 hover:border-line-strong",
+  primary: "sketch bg-brand text-on-brand hover:bg-brand-strong dark:hover:bg-brand/90 border-2 border-brand-strong dark:border-brand",
+  strong: "sketch bg-strong text-on-strong hover:opacity-90 border-2 border-ink",
+  secondary: "sketch bg-transparent text-ink border-[1.8px] border-ink hover:bg-surface-2",
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink border border-transparent",
-  danger: "bg-bad-dot text-white hover:opacity-90 border border-transparent",
+  danger: "sketch bg-transparent text-bad border-[1.8px] border-bad hover:bg-bad-soft",
 };
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-[13px] gap-1.5 rounded-[9px]",
-  md: "h-9 px-3.5 text-[13.5px] gap-2 rounded-[10px]",
+  sm: "h-8 px-3 text-[13px] font-semibold gap-1.5 rounded-[9px]",
+  md: "h-9 px-3.5 text-[14px] font-semibold gap-2 rounded-[10px]",
 };
 
 export function buttonClass(variant: ButtonVariant = "primary", className?: string, size: ButtonSize = "md") {
@@ -160,7 +160,6 @@ export function Avatar({ name, src, size = 28, className }: { name: string; src?
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt="" width={size} height={size} className={cn("shrink-0 rounded-full object-cover", className)} style={{ width: size, height: size }} />;
   }
-  const hue = hueFor(name);
   return (
     <span
       aria-hidden
@@ -169,8 +168,8 @@ export function Avatar({ name, src, size = 28, className }: { name: string; src?
         width: size,
         height: size,
         fontSize: Math.max(9, size * 0.38),
-        background: `oklch(0.93 0.045 ${hue})`,
-        color: `oklch(0.42 0.12 ${hue})`,
+        background: "var(--surface-3)",
+        color: "var(--ink-2)",
       }}
     >
       {initials || "?"}
@@ -193,11 +192,10 @@ export function PageHeader({
   /** Kept for older call sites; the minimal header shows no icon. */
   icon?: ReactNode;
   title: ReactNode;
-  /** One plain sentence on what needs attention, with the key number in bold or red. */
   description?: ReactNode;
   actions?: ReactNode;
   crumbs?: Crumb[];
-  /** A small line above the title: the date, or where you are. */
+  /** A small line above the title: a date, or where you are. */
   eyebrow?: ReactNode;
   tabs?: ReactNode;
 }) {
@@ -206,13 +204,13 @@ export function PageHeader({
       {crumbs?.length ? (
         <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-[13px] text-muted">
           {crumbs.map((c, i) => (
-            <span key={i} className="flex min-w-0 items-center gap-1.5">
+            <span key={i} className="flex items-center gap-1.5">
               {c.href ? (
                 <Link href={c.href} className="hover:text-ink">
                   {c.label}
                 </Link>
               ) : (
-                <span className="truncate">{c.label}</span>
+                <span>{c.label}</span>
               )}
               {i < crumbs.length - 1 ? <span aria-hidden className="text-line-strong">/</span> : null}
             </span>
@@ -223,8 +221,8 @@ export function PageHeader({
       ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-[24px] leading-tight font-semibold tracking-[-0.025em] text-ink md:text-[28px]">{title}</h1>
-          {description ? <div className="mt-2 max-w-[680px] text-[14.5px] leading-relaxed text-ink-2">{description}</div> : null}
+          <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.025em] text-ink md:text-[28px]">{title}</h1>
+          {description ? <div className="mt-2 max-w-[620px] text-[14.5px] leading-relaxed text-ink-2">{description}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

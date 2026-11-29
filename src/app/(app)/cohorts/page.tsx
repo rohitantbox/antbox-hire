@@ -6,7 +6,7 @@ import { todayIST } from "@/lib/dates";
 import { cohortPlan } from "@/lib/rules";
 import { COHORT_FLOW, COHORT_LOST_REASONS, COHORT_STAGES, DRIVE_MODES } from "@/lib/values";
 import { CohortStageBadge, day, PlanBar, PlanSummary } from "@/components/hire";
-import { DataTable, Empty, td, th } from "@/components/kit";
+import { DataTable, Dot, Empty, td, th } from "@/components/kit";
 import { cn, PageHeader } from "@/components/ui";
 import { LinkTabs } from "@/components/tab-nav";
 import { cycles, listCohorts, planOf } from "@/server/cohorts";
@@ -69,10 +69,13 @@ export default async function CohortsPage({ searchParams }: PageProps<"/cohorts"
                   const cards = list.filter((c) => c.stage === stage);
                   const p = cohortPlan(cards.map((c) => ({ stage: c.stage, target: c.target, probability: c.probability, hired: c.funnel.hired })));
                   return (
-                    <section key={stage} className="rounded-[14px] bg-surface-2/60 p-2">
+                    <section key={stage} className="rounded-[16px] bg-surface-2/50 p-2">
                       <h2 className="px-1.5 pt-1 pb-2">
                         <span className="flex items-center justify-between text-[12.5px] font-semibold text-ink-2">
-                          {COHORT_STAGES[stage]}
+                          <span className="flex items-center gap-2">
+                            <Dot tone={stage === "WON" ? "ok" : stage === "COMMITTED" || stage === "DRIVE" ? "brand" : stage === "PROPOSAL" ? "warn" : "neutral"} />
+                            {COHORT_STAGES[stage]}
+                          </span>
                           <span className="font-normal text-muted">{cards.length || ""}</span>
                         </span>
                         {cards.length ? (
@@ -86,7 +89,7 @@ export default async function CohortsPage({ searchParams }: PageProps<"/cohorts"
                           const late = c.nextStepOn && c.nextStepOn <= today;
                           return (
                             <li key={c.id}>
-                              <Link href={`/cohorts/${c.id}`} className="lift block rounded-[11px] border border-line bg-surface p-2.5">
+                              <Link href={`/cohorts/${c.id}`} className="lift block rounded-[12px] border border-line bg-surface p-3">
                                 <span className="block text-[13.5px] leading-snug font-medium text-ink">{c.name}</span>
                                 <span className="mt-0.5 block truncate text-[11.5px] text-muted">{c.universityName}</span>
                                 <span className="mt-2 flex items-baseline justify-between text-[12px] tabular-nums">

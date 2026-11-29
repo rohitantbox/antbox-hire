@@ -25,6 +25,8 @@ export const SETTING_SCHEMAS = {
   approval_above: z.number().int().min(0),
   /** Full-time and consultant offers always need approval. */
   approve_all_fte: z.boolean(),
+  /** An admin may approve an offer they made themselves (off: another admin must). */
+  allow_self_approval: z.boolean(),
   /** Pit space hiring to-dos go to. */
   pit_space: z.string().regex(/^[A-Za-z][A-Za-z0-9]{1,9}$/, "A Pit space key, like HCD"),
   /** Who gets offer approvals: a People employee id, or "" for every Hire admin. */
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   duplicate_window_days: 180,
   approval_above: 0,
   approve_all_fte: true,
+  allow_self_approval: false,
   pit_space: "HCD",
   approver_id: "",
   scorecards: DEFAULT_SCORECARDS,

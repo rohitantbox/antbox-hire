@@ -7,6 +7,7 @@ import { can, type Viewer } from "@/lib/permissions";
 import { mergeSettings, validateSetting, type SettingKey, type Settings } from "@/lib/settings";
 import { audit } from "./audit";
 import { HireError } from "./errors";
+import { hireTeam } from "./people";
 
 export const getSettings = cache(async (): Promise<Settings> => mergeSettings(await db.select({ key: settings.key, value: settings.value }).from(settings)));
 
@@ -14,6 +15,10 @@ export async function saveSetting<K extends SettingKey>(viewer: Viewer, key: K, 
   if (!can(viewer, "settings.manage")) throw new HireError("Only a Hire admin can change settings.");
   const checked = validateSetting(key, value);
   if (!checked.ok) throw new HireError(checked.message);
+  if (key === "approver_id" && checked.value) {
+    const team = await hireTeam();
+    if (!team.some((p) => p.id === checked.value && p.permissions.includes("hire.admin"))) throw new HireError("Offer approvals can only go to a Hire admin.");
+  }
   const before = (await getSettings())[key];
   await db.transaction(async (tx) => {
     await tx

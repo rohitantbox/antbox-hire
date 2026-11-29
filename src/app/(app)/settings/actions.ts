@@ -27,6 +27,7 @@ export async function generalAction(_p: ActionResult, fd: FormData): Promise<Act
     await saveSetting(user, "duplicate_window_days", num(fd, "duplicate_window_days"));
     await saveSetting(user, "approval_above", num(fd, "approval_above") || 0);
     await saveSetting(user, "approve_all_fte", fd.get("approve_all_fte") === "on");
+    await saveSetting(user, "allow_self_approval", fd.get("allow_self_approval") === "on");
     await saveSetting(user, "pit_space", String(fd.get("pit_space") ?? "").trim().toUpperCase());
     await saveSetting(user, "approver_id", String(fd.get("approver_id") ?? ""));
   } catch (e) {

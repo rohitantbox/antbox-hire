@@ -80,7 +80,12 @@ async function syncRoleHeadcount(roleIds: (string | null | undefined)[], tx: Tx)
     const [r] = await tx.select({ from: roles.headcountFromCohorts }).from(roles).where(eq(roles.id, id)).limit(1);
     if (!r?.from) continue;
     const list = await tx.select({ stage: cohorts.stage, target: cohorts.target }).from(cohorts).where(eq(cohorts.roleId, id));
-    await tx.update(roles).set({ headcount: headcountFromCohorts(list) }).where(eq(roles.id, id));
+    const headcount = headcountFromCohorts(list);
+    const [{ hired }] = await tx.select({ hired: sql<number>`count(*)::int` }).from(applications).where(and(eq(applications.roleId, id), eq(applications.stage, "HIRED")));
+    const [role] = await tx.select({ status: roles.status }).from(roles).where(eq(roles.id, id)).limit(1);
+    // A bigger target reopens a filled role; reaching it fills an open one.
+    const status = role?.status === "FILLED" && hired < headcount ? "OPEN" : role?.status === "OPEN" && hired >= headcount ? "FILLED" : role?.status;
+    await tx.update(roles).set({ headcount, ...(status ? { status } : {}) }).where(eq(roles.id, id));
   }
 }
 

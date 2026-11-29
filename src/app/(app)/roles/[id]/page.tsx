@@ -8,8 +8,8 @@ import { rupees } from "@/lib/rules";
 import { EMPLOYMENT_TYPES, FLOW, INTERVIEW_KINDS, REJECT_REASONS, STAGES, type ApplicationStage, type RejectReason } from "@/lib/values";
 import { DialogForm } from "@/components/dialog-form";
 import { Field } from "@/components/field";
-import { ago, CohortStageBadge, day, PlanSummary, RoleStatusBadge, sourceLabel, Votes, when } from "@/components/hire";
-import { Empty, Panel, Row, Rows } from "@/components/kit";
+import { ago, STAGE_TONE, CohortStageBadge, day, PlanSummary, RoleStatusBadge, sourceLabel, Votes, when } from "@/components/hire";
+import { Dot, Empty, Panel, Row, Rows } from "@/components/kit";
 import { buttonClass, cn, PageHeader, Property, Select } from "@/components/ui";
 import { listCandidates } from "@/server/candidates";
 import { listActivePeople, namesOf } from "@/server/people";
@@ -106,9 +106,12 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
           {COLUMNS.map((stage) => {
             const cards = live.filter((b) => b.a.stage === stage);
             return (
-              <section key={stage} className="flex min-h-[200px] flex-col rounded-[14px] bg-surface-2/60 p-2">
+              <section key={stage} className="flex min-h-[200px] flex-col rounded-[16px] bg-surface-2/50 p-2">
                 <h2 className="flex items-center justify-between px-1.5 pt-1 pb-2 text-[12.5px] font-semibold text-ink-2">
-                  {STAGES[stage]}
+                  <span className="flex items-center gap-2">
+                    <Dot tone={STAGE_TONE[stage]} />
+                    {STAGES[stage]}
+                  </span>
                   <span className="font-normal text-muted tabular-nums">{cards.length || ""}</span>
                 </h2>
                 <ul className="space-y-2">
@@ -116,7 +119,7 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
                     const days = Math.floor((Date.now() - a.stageChangedAt.getTime()) / 86_400_000);
                     return (
                       <li key={a.id}>
-                        <Link href={`/applications/${a.id}`} className="lift block rounded-[11px] border border-line bg-surface p-2.5">
+                        <Link href={`/applications/${a.id}`} className="lift block rounded-[12px] border border-line bg-surface p-3">
                           <span className="block truncate text-[13.5px] font-medium text-ink">{c.fullName}</span>
                           <span className="mt-0.5 block truncate text-[11.5px] text-muted">
                             {sourceLabel(c.source)}
@@ -138,8 +141,8 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
       </div>
 
       {feeding.length ? (
-        <Panel title="Campus cohorts feeding this role" count={feeding.length} className="mb-10" action={<Link href="/cohorts" className="text-[12.5px] text-brand">Pipeline</Link>}>
-          <div className="mx-0 rounded-[14px] border border-line bg-surface p-5">
+        <Panel pane title="Campus cohorts feeding this role" count={feeding.length} className="mb-10" action={<Link href="/cohorts" className="text-[12.5px] text-brand">Pipeline</Link>}>
+          <div className="px-4 pt-1 pb-3 md:px-5">
             <PlanSummary plan={feedPlan} compact />
             <ul className="mt-4 divide-y divide-line">
               {feeding.map((c) => (

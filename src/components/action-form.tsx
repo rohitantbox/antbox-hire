@@ -37,15 +37,15 @@ export function ActionForm({
   variant?: "primary" | "secondary" | "danger";
   className?: string;
   footerClassName?: string;
-  /** Called after a successful save, e.g. to close a dialog. */
-  onSuccess?: () => void;
+  /** Called after a successful save, e.g. to close a dialog. `navigates` is true when it's about to open what was made. */
+  onSuccess?: (navigates: boolean) => void;
 }) {
   const router = useRouter();
   const { state, pending, onSubmit } = useFormAction(async (prev: ActionResult, fd: FormData) => {
     const result = await action(prev, fd);
     if (result.ok && result.redirectTo) router.push(result.redirectTo);
     if (result.ok) {
-      onSuccess?.();
+      onSuccess?.(Boolean(result.redirectTo));
       router.refresh();
     }
     return result;

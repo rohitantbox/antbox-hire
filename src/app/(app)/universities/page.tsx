@@ -7,7 +7,7 @@ import { todayIST } from "@/lib/dates";
 import { UNIVERSITY_STAGES, type UniversityStage } from "@/lib/values";
 import { DialogForm } from "@/components/dialog-form";
 import { day, UniStageBadge } from "@/components/hire";
-import { DataTable, Empty, Num, td, th } from "@/components/kit";
+import { DataTable, Dot, Empty, Num, td, th } from "@/components/kit";
 import { buttonClass, cn, PageHeader } from "@/components/ui";
 import { LinkTabs } from "@/components/tab-nav";
 import { listActivePeople, namesOf } from "@/server/people";
@@ -82,9 +82,12 @@ export default async function UniversitiesPage({ searchParams }: PageProps<"/uni
             {BOARD.map((stage) => {
               const cards = rows.filter((r) => r.stage === stage);
               return (
-                <section key={stage} className="rounded-[14px] bg-surface-2/60 p-2">
+                <section key={stage} className="rounded-[16px] bg-surface-2/50 p-2">
                   <h2 className="flex items-center justify-between px-1.5 pt-1 pb-2 text-[12.5px] font-semibold text-ink-2">
-                    {UNIVERSITY_STAGES[stage]}
+                    <span className="flex items-center gap-2">
+                      <Dot tone={stage === "ACTIVE" || stage === "SIGNED" ? "ok" : stage === "MOU_DRAFT" ? "warn" : "brand"} />
+                      {UNIVERSITY_STAGES[stage]}
+                    </span>
                     <span className="font-normal text-muted">{cards.length || ""}</span>
                   </h2>
                   <ul className="space-y-2">
@@ -92,7 +95,7 @@ export default async function UniversitiesPage({ searchParams }: PageProps<"/uni
                       const late = u.nextStepOn && u.nextStepOn <= today;
                       return (
                         <li key={u.id}>
-                          <Link href={`/universities/${u.id}`} className="lift block rounded-[11px] border border-line bg-surface p-2.5">
+                          <Link href={`/universities/${u.id}`} className="lift block rounded-[12px] border border-line bg-surface p-3">
                             <span className="block text-[13.5px] leading-snug font-medium text-ink">{u.name}</span>
                             <span className="mt-0.5 block truncate text-[11.5px] text-muted">{[u.city, u.tier ? `Tier ${u.tier}` : null, (u.ownerId && owners.get(u.ownerId)) || null].filter(Boolean).join(" · ")}</span>
                             {u.nextStep ? <span className={cn("mt-1.5 block truncate text-[11.5px]", late ? "font-medium text-bad" : "text-ink-2")}>{u.nextStep}{u.nextStepOn ? ` · ${day(u.nextStepOn).replace(/ \d{4}$/, "")}` : ""}</span> : null}

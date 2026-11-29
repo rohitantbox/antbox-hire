@@ -27,7 +27,7 @@ export function CandidateFields({
   return (
     <div className="space-y-6">
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">Who</legend>
+        <legend className="t-eyebrow mb-2">Who</legend>
         <Field name="fullName" label="Full name" className="sm:col-span-2">
           <Input id="fullName" name="fullName" defaultValue={v("fullName")} required autoComplete="off" />
         </Field>
@@ -46,7 +46,7 @@ export function CandidateFields({
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-3">
-        <legend className="mb-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">Proof of Work</legend>
+        <legend className="t-eyebrow mb-2">Proof of Work</legend>
         <Field name="githubUrl" label="GitHub">
           <Input id="githubUrl" name="githubUrl" defaultValue={v("githubUrl")} placeholder="github.com/…" />
         </Field>
@@ -62,7 +62,7 @@ export function CandidateFields({
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">Education</legend>
+        <legend className="t-eyebrow mb-2">Education</legend>
         <Field name="universityId" label="University" hint="One we track. Add new ones under Universities.">
           <OptionSelect name="universityId" options={universities.map((u) => ({ value: u.id, label: u.city ? `${u.name}, ${u.city}` : u.name }))} value={c?.universityId ?? defaults.universityId} placeholder="Not one of ours" />
         </Field>
@@ -81,7 +81,7 @@ export function CandidateFields({
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">Where from</legend>
+        <legend className="t-eyebrow mb-2">Where from</legend>
         <Field name="source" label="Source">
           <OptionSelect name="source" options={Object.fromEntries(Object.entries(CANDIDATE_SOURCES).filter(([k]) => k !== "REFERRAL" || c?.source === "REFERRAL"))} value={c?.source ?? defaults.source ?? "CAMPUS"} />
         </Field>

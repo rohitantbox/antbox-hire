@@ -9,7 +9,7 @@ import { CANDIDATE_SOURCES, is, type ApplicationStage, type CandidateSource } fr
 import { audit } from "./audit";
 import { nextCode } from "./codes";
 import { HireError } from "./errors";
-import { cvProblem, deleteCv, storeCv } from "./files";
+import { cvContentProblem, cvProblem, deleteCv, storeCv } from "./files";
 import { employeesMatching } from "./people";
 import { visibleRoleIds } from "./scope";
 
@@ -102,7 +102,7 @@ export async function createCandidate(viewer: Viewer, raw: Record<string, unknow
   if (!can(viewer, "candidates.edit")) throw new HireError("You can't add candidates.");
   const v = readCandidate(raw);
   if (!v.consent && !opts.referral) throw new HireError("Check the highlighted fields.", { consent: "Confirm they agreed to be considered and contacted." });
-  const problem = cvProblem(cv);
+  const problem = cvProblem(cv) ?? (await cvContentProblem(cv));
   if (problem) throw new HireError(problem, { cv: problem });
   const dups = await findDuplicates(v.email, v.mobile);
   // A current employee can be considered for another role only as an internal move.
@@ -138,6 +138,8 @@ export async function createCandidate(viewer: Viewer, raw: Record<string, unknow
       const f = await storeCv(code, cv);
       await tx.update(candidates).set({ cvKey: f.key, cvName: f.name, cvMime: f.mime, cvSize: f.size }).where(eq(candidates.id, row.id));
     }
+    // Until they're on a role, the retention clock runs from today.
+    await refreshRetention(row.id, tx);
     await audit({ actorId: viewer.id, action: "candidate.create", entity: "candidate", entityId: row.id, changes: { code: { from: null, to: code }, source: { from: null, to: row.source } } }, tx);
     return row;
   });
@@ -148,7 +150,7 @@ export async function updateCandidate(viewer: Viewer, id: string, raw: Record<st
   const [before] = await db.select().from(candidates).where(eq(candidates.id, id)).limit(1);
   if (!before || before.erasedAt) throw new HireError("That candidate no longer exists.");
   const v = readCandidate({ ...raw, source: raw.source ?? before.source });
-  const problem = cvProblem(cv);
+  const problem = cvProblem(cv) ?? (await cvContentProblem(cv));
   if (problem) throw new HireError(problem, { cv: problem });
   const dups = (await findDuplicates(v.email, v.mobile, id)).filter((d) => d.kind === "candidate");
   if (dups.length) throw new HireError(`${dups[0].name} (${dups[0].code}) already has that email or mobile.`, { email: "Used by another candidate." });
@@ -299,8 +301,15 @@ export async function refreshRetention(candidateId: string, tx: Parameters<Param
   const s = mergeSettings(await tx.select({ key: settings.key, value: settings.value }).from(settings));
   const apps = await tx.select({ stage: applications.stage, at: applications.stageChangedAt }).from(applications).where(eq(applications.candidateId, candidateId));
   const live = apps.some((a) => !["REJECTED", "WITHDRAWN"].includes(a.stage));
-  if (live || !apps.length) {
+  if (live) {
     await tx.update(candidates).set({ retainUntil: null }).where(eq(candidates.id, candidateId));
+    return;
+  }
+  if (!apps.length) {
+    // Never put on a role: kept for the retention period from when they were added, not forever.
+    const [c] = await tx.select({ createdAt: candidates.createdAt }).from(candidates).where(eq(candidates.id, candidateId)).limit(1);
+    const from = c?.createdAt ?? new Date();
+    await tx.update(candidates).set({ retainUntil: new Date(from.getTime() + s.retention_days * 86_400_000).toISOString().slice(0, 10) }).where(eq(candidates.id, candidateId));
     return;
   }
   const last = apps.reduce((m, a) => (a.at > m ? a.at : m), apps[0].at);

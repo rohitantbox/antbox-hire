@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionForm, type ActionResult } from "./action-form";
 import { Modal } from "./modal";
 import { Button } from "./ui";
@@ -9,6 +9,7 @@ import { Button } from "./ui";
 export function DialogForm({
   label,
   title,
+  description,
   action,
   submitLabel,
   children,
@@ -20,6 +21,8 @@ export function DialogForm({
 }: {
   label: string;
   title: string;
+  /** One muted line under the title: what happens when you save. */
+  description?: string;
   action: (prev: ActionResult, fd: FormData) => Promise<ActionResult>;
   submitLabel: string;
   children: ReactNode;
@@ -32,6 +35,9 @@ export function DialogForm({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  // After a save the success message shows briefly, then the dialog closes (as in Pit).
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <>
       {triggerClassName ? (
@@ -46,8 +52,15 @@ export function DialogForm({
         </Button>
       )}
       {open ? (
-        <Modal title={title} onClose={() => setOpen(false)}>
-          <ActionForm action={action} submitLabel={submitLabel} onSuccess={() => setOpen(false)}>
+        <Modal title={title} description={description} onClose={() => setOpen(false)}>
+          <ActionForm
+            action={action}
+            submitLabel={submitLabel}
+            onSuccess={(navigates) => {
+              clearTimeout(timer.current);
+              timer.current = setTimeout(() => setOpen(false), navigates ? 300 : 800);
+            }}
+          >
             {children}
           </ActionForm>
         </Modal>

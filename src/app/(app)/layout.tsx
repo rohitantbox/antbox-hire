@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { signOut } from "@/auth";
 import { requireUser } from "@/lib/session";
 import { can, ROLE_LABEL } from "@/lib/permissions";
@@ -25,6 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...(can(user, "offers.view") ? (["offers"] as const) : []),
     ...(can(user, "universities.view") ? (["universities", "cohorts"] as const) : []),
     ...(can(user, "insights.view") ? (["insights"] as const) : []),
+    ...(can(user, "settings.manage") ? (["settings"] as const) : []),
   ];
   const newOptions: NewOption[] = [
     ...(can(user, "roles.edit") ? [{ href: "/roles/new", label: "Role", note: "An intern intake or a position on our team", icon: "role" as const }] : []),
@@ -49,32 +50,25 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
-      <aside className="sticky top-0 z-30 hidden h-dvh flex-col gap-4 border-r border-line px-3 py-4 md:flex">
+    <div className="min-h-dvh md:grid md:grid-cols-[224px_1fr]">
+      <aside className="glass-side sticky top-0 z-30 hidden h-dvh flex-col gap-4 border-r border-line px-3 py-5 md:flex">
         <Link href="/" aria-label={`AntBox ${PRODUCT_NAME} home`} className="flex h-9 items-center gap-2 rounded-[10px] px-2.5">
           <Wordmark height={18} />
           <span className="font-display text-[15px] font-medium text-muted">{PRODUCT_NAME}</span>
         </Link>
-        <div className="flex items-center gap-1.5">
-          <NewMenu options={newOptions} compact />
-          <SearchButton className="min-w-0 flex-1" />
-        </div>
+        <NewMenu options={newOptions} />
+        <SearchButton className="shadow-none" />
         <Suspense fallback={null}>
           <SideNav summary={summary} show={show} pitUrl={pit} />
         </Suspense>
-        <div className="mt-auto flex flex-wrap items-center gap-1 rounded-xl p-1.5">
-          <div className="flex w-full min-w-0 items-center gap-2.5 p-1">
-            <Avatar name={user.name} src={user.photoUrl} size={32} />
+        <div className="flex items-center gap-0.5 border-t border-line pt-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 p-1" title={`${user.name} · ${role}`}>
+            <Avatar name={user.name} src={user.photoUrl} size={28} />
             <span className="min-w-0">
-              <span className="block truncate font-display text-[13.5px] font-medium">{user.name}</span>
-              <span className="block truncate text-[12px] text-muted">{role}</span>
+              <span className="block truncate text-[13.5px] font-medium">{user.name.split(" ")[0]}</span>
+              <span className="block truncate text-[11.5px] text-muted">{role}</span>
             </span>
           </div>
-          {can(user, "settings.manage") ? (
-            <Link href="/settings" aria-label="Settings" title="Settings" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-ink">
-              <Settings size={15} aria-hidden />
-            </Link>
-          ) : null}
           <ThemeToggle />
           <form action={logout}>
             <button type="submit" aria-label="Sign out" title="Sign out" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-ink">
@@ -91,13 +85,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <span className="font-display text-[14px] font-medium text-muted">{PRODUCT_NAME}</span>
           </Link>
           <div className="flex items-center gap-1">
-            <SearchButton className="w-auto border-0 shadow-none" />
-            <NewMenu options={newOptions} compact align="right" />
-            {can(user, "settings.manage") ? (
-              <Link href="/settings" aria-label="Settings" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-muted hover:bg-surface-2">
-                <Settings size={15} aria-hidden />
-              </Link>
-            ) : null}
+            <NewMenu options={newOptions} compact />
+            <SearchButton className="h-9 w-9 justify-center border-0 px-0 shadow-none [&>kbd]:hidden [&>span]:hidden" />
             <ThemeToggle />
             <form action={logout}>
               <button type="submit" aria-label="Sign out" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-muted hover:bg-surface-2">
@@ -106,8 +95,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </form>
           </div>
         </header>
-        <main className="min-h-dvh">
-          <div className="animate-fade-in mx-auto w-full max-w-[1120px] px-4 pt-6 pb-28 md:px-10 md:pt-9 md:pb-16">{children}</div>
+        <main className="min-h-dvh overflow-x-clip">
+          <div className="animate-fade-in mx-auto w-full max-w-[1280px] px-4 pt-7 pb-28 md:px-10 md:pt-10 md:pb-16">{children}</div>
         </main>
       </div>
       <Suspense fallback={null}>

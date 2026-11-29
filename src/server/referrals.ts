@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { candidates, referralIntake, roles } from "@/db/schema";
 import { peopleV, referralFilesV, referralsV } from "@/db/views";
@@ -72,6 +72,19 @@ async function loadReferral(id: string) {
 export async function takeIn(viewer: Actor, referralId: string, roleId: string | null) {
   if (!can(viewer, "referrals.triage")) throw new HireError("Only recruiters and admins take referrals in.");
   const r = await loadReferral(referralId);
+  // Claim it first, so two people taking it in at once can't both create a candidate.
+  const [claim] = await db.insert(referralIntake).values({ referralId, decision: "TAKEN_IN", decidedById: viewer.id }).onConflictDoNothing().returning({ referralId: referralIntake.referralId });
+  if (!claim) throw new HireError("Someone has just taken this referral in.");
+  try {
+    return await takeInClaimed(viewer, r, roleId);
+  } catch (e) {
+    await db.delete(referralIntake).where(and(eq(referralIntake.referralId, referralId), isNull(referralIntake.candidateId)));
+    throw e;
+  }
+}
+
+async function takeInClaimed(viewer: Actor, r: typeof referralsV.$inferSelect, roleId: string | null) {
+  const referralId = r.referralId;
   const targetRole = roleId || (r.openingRef && /^[0-9a-f-]{36}$/i.test(r.openingRef) ? r.openingRef : null);
   const dups = await findDuplicates(r.candidateEmail, r.candidateMobile);
   const known = dups.find((d) => d.kind === "candidate");
@@ -87,7 +100,7 @@ export async function takeIn(viewer: Actor, referralId: string, roleId: string |
       );
   if (known) await db.update(candidates).set({ referralId: sql`coalesce(${candidates.referralId}, ${r.referralId}::uuid)`, referrerId: sql`coalesce(${candidates.referrerId}, ${r.referrerId}::uuid)` }).where(eq(candidates.id, known.id));
   await db.transaction(async (tx) => {
-    await tx.insert(referralIntake).values({ referralId, decision: "TAKEN_IN", candidateId: candidate.id, decidedById: viewer.id });
+    await tx.update(referralIntake).set({ candidateId: candidate.id }).where(eq(referralIntake.referralId, referralId));
     await audit({ actorId: viewer.id, action: "referral.take_in", entity: "referral", entityId: referralId, changes: { candidate: { from: null, to: candidate.id } } }, tx);
   });
   let app: { id: string } | null = null;
@@ -111,7 +124,8 @@ export async function decline(viewer: Actor, referralId: string, kind: "DECLINED
   const r = await loadReferral(referralId);
   if (kind === "DECLINED" && !reason) throw new HireError("Say why (the referrer won't see this).", { reason: "Say why." });
   await db.transaction(async (tx) => {
-    await tx.insert(referralIntake).values({ referralId, decision: kind, reason, decidedById: viewer.id, lastStatusSent: kind === "DUPLICATE" ? "DUPLICATE" : "NOT_PROCEEDING" });
+    const [won] = await tx.insert(referralIntake).values({ referralId, decision: kind, reason, decidedById: viewer.id, lastStatusSent: kind === "DUPLICATE" ? "DUPLICATE" : "NOT_PROCEEDING" }).onConflictDoNothing().returning({ id: referralIntake.referralId });
+    if (!won) throw new HireError("Someone has just decided on this referral.");
     await audit({ actorId: viewer.id, action: `referral.${kind.toLowerCase()}`, entity: "referral", entityId: referralId, changes: { decision: { from: null, to: kind } } }, tx);
   });
   const status = kind === "DUPLICATE" ? "DUPLICATE" : "NOT_PROCEEDING";

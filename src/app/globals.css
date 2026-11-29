@@ -3,77 +3,80 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Neutral greys with AntBox purple as the one accent. Poppins for headings, names and
- * big numbers; Geist for everything else. Rounded, soft, no glass.
+ * AntBox Pit's look (docs: Pit's UI guidelines; Pit's globals.css is the source of truth). Century Gothic throughout,
+ * AntBox purple as the one accent, green/amber/red only for status, glass only where something floats.
  */
 :root {
-  --bg: #fafafa;
+  /* White and black backgrounds with glass panes. Colour only where it means something: AntBox purple for actions and links, green, amber and red for status, a hue per space. */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #ececee;
-  --ink: #18181b;
-  --ink-2: #52525b;
-  --muted: #71717a;
-  --line: #e4e4e7;
-  --line-strong: #d4d4d8;
+  --surface-2: #f4f4f4;
+  --surface-3: #e9e9e9;
+  --ink: #111111;
+  --ink-2: #333333;
+  --muted: #666666;
+  --line: #e4e4e4;
+  --line-strong: #cfcfcf;
   --brand: #8b3fd9;
   --brand-strong: #6b2fb3;
-  --brand-soft: #f4eefd;
-  --brand-ring: rgb(139 63 217 / 0.25);
+  --brand-soft: #f3ebfb;
+  --brand-ring: rgb(139 63 217 / 0.22);
   --on-brand: #ffffff;
-  --strong: #18181b;
+  --strong: #111111;
   --on-strong: #ffffff;
-  --ok: #146c43;
+  --ok: #1e7a45;
   --ok-dot: #22a06b;
-  --ok-soft: #e7f6ee;
-  --warn: #8a5200;
+  --ok-soft: #e6f4ec;
+  --warn: #8a5300;
   --warn-dot: #e5a00d;
-  --warn-soft: #fdf3dc;
-  --bad: #b42318;
-  --bad-dot: #e5484d;
-  --bad-soft: #fdecec;
+  --warn-soft: #fdf3df;
+  --bad: #b3261e;
+  --bad-dot: #d94b3f;
+  --bad-soft: #fbeae7;
   --info-dot: #8b3fd9;
-  --shadow-sm: 0 1px 2px rgb(24 24 27 / 0.04), 0 2px 6px -2px rgb(24 24 27 / 0.05);
-  --shadow-md: 0 1px 2px rgb(24 24 27 / 0.05), 0 4px 10px -4px rgb(24 24 27 / 0.07), 0 16px 36px -18px rgb(24 24 27 / 0.2);
-  --shadow-lg: 0 24px 60px -16px rgb(24 24 27 / 0.28), 0 4px 12px rgb(24 24 27 / 0.06);
-  --ambient-1: rgb(160 100 240 / 0.20);
-  --ambient-2: rgb(255 150 100 / 0.14);
-  --ambient-3: rgb(110 150 255 / 0.11);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 26px -20px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 14px -6px rgb(0 0 0 / 0.1), 0 18px 40px -20px rgb(0 0 0 / 0.28);
+  --shadow-lg: 0 28px 64px -18px rgb(0 0 0 / 0.35), 0 4px 12px rgb(0 0 0 / 0.06);
+  --ambient-1: rgb(0 0 0 / 0.05);
+  --ambient-2: rgb(0 0 0 / 0.04);
+  --ambient-3: rgb(0 0 0 / 0.03);
+  --edge-hi: rgb(255 255 255 / 0.95);
 }
 
 [data-theme="dark"] {
-  --bg: #0f0f11;
-  --surface: #17171a;
-  --surface-2: #1f1f23;
-  --surface-3: #2a2a2f;
-  --ink: #f4f4f5;
-  --ink-2: #c4c4cc;
-  --muted: #9a9aa3;
-  --line: #27272b;
-  --line-strong: #36363c;
-  --brand: #a970f0;
-  --brand-strong: #c39cf7;
-  --brand-soft: #261c33;
+  --bg: #000000;
+  --surface: #121212;
+  --surface-2: #1b1b1b;
+  --surface-3: #262626;
+  --ink: #ededed;
+  --ink-2: #cfcfcf;
+  --muted: #a9a9b0;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --brand: #9d62ec;
+  --brand-strong: #c6a4f8;
+  --brand-soft: #22192f;
   --brand-ring: rgb(169 112 240 / 0.35);
   --on-brand: #ffffff;
-  --strong: #f4f4f5;
-  --on-strong: #18181b;
+  --strong: #ffffff;
+  --on-strong: #000000;
   --ok: #4cc38a;
   --ok-dot: #3dd68c;
-  --ok-soft: #13261d;
+  --ok-soft: #12251b;
   --warn: #f0b04a;
   --warn-dot: #f5b83d;
-  --warn-soft: #2b2110;
+  --warn-soft: #2a200f;
   --bad: #ff7a72;
   --bad-dot: #ff6369;
-  --bad-soft: #2e1515;
-  --info-dot: #a970f0;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -18px rgb(0 0 0 / 0.7);
-  --shadow-lg: 0 24px 60px -16px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --ambient-1: rgb(169 112 240 / 0.16);
-  --ambient-2: rgb(255 120 70 / 0.07);
-  --ambient-3: rgb(90 120 255 / 0.08);
+  --bad-soft: #2d1514;
+  --info-dot: #b48cf5;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 16px 36px -18px rgb(0 0 0 / 0.9);
+  --shadow-lg: 0 24px 60px -16px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --ambient-1: rgb(255 255 255 / 0.06);
+  --ambient-2: rgb(255 255 255 / 0.04);
+  --ambient-3: rgb(255 255 255 / 0.03);
+  --edge-hi: rgb(255 255 255 / 0.08);
 }
 
 @theme inline {
@@ -105,8 +108,8 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-poppins), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Century Gothic", CenturyGothic, var(--font-questrial), AppleGothic, ui-sans-serif, sans-serif;
+  --font-display: "Century Gothic", CenturyGothic, var(--font-questrial), AppleGothic, ui-sans-serif, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
@@ -163,7 +166,7 @@ body::before {
   }
 }
 
-/* Headings are Poppins everywhere; big numbers opt in with `font-display`. */
+/* Headings use the display face; in Century Gothic it's the same family. */
 @layer base {
   h1, h2, h3 {
     font-family: var(--font-display);
@@ -171,26 +174,85 @@ body::before {
   }
 }
 
-/* Raised surfaces for menus, dialogs and floating bars (the old glass, made solid). */
+/* Glass only where something floats over content: menus, dialogs, bars, the sidebar. */
 @utility glass {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-md);
 }
 
 @utility glass-strong {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
 }
 
 @utility glass-bar {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+
+@utility glass-side {
+  background: color-mix(in srgb, var(--surface-3) 70%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+/* Cards: near-white panes with a lit top edge. */
+@utility pane {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-sm);
+}
+
+/* Type does the sorting: each style has one job (see the design system board). */
+@utility t-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--brand-strong);
+}
+@utility t-display {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+@utility t-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+@utility t-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The wordmark is black; flip it for dark mode while keeping the purple antenna purple. */
+/* A space's own hue (--h): darker on white, lighter on black, so it reads in both. */
+.space-text { color: oklch(0.46 0.13 var(--h)); }
+.space-dot { background: oklch(0.62 0.14 var(--h)); }
+[data-theme="dark"] .space-text { color: oklch(0.8 0.1 var(--h)); }
+[data-theme="dark"] .space-dot { background: oklch(0.7 0.13 var(--h)); }
+
 [data-theme="dark"] .logo-adaptive {
   filter: invert(1) hue-rotate(180deg);
 }
@@ -244,79 +306,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 }
 
-/* ── Org chart: classic top-down tree with connector lines ─────────────── */
-.org-tree ul {
-  display: flex;
-  justify-content: center;
-  position: relative;
-  padding-top: 20px;
-}
-.org-tree li {
-  list-style: none;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 6px 0;
-}
-.org-tree li::before,
-.org-tree li::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 50%;
-  width: 50%;
-  height: 20px;
-  border-top: 1px solid var(--color-line-strong);
-}
-.org-tree li::after {
-  right: auto;
-  left: 50%;
-  border-left: 1px solid var(--color-line-strong);
-}
-.org-tree li:only-child::before,
-.org-tree li:only-child::after {
-  display: none;
-}
-.org-tree li:only-child {
-  padding-top: 0;
-}
-.org-tree li:first-child::before,
-.org-tree li:last-child::after {
-  border: 0 none;
-}
-.org-tree li:last-child::before {
-  border-right: 1px solid var(--color-line-strong);
-  border-radius: 0 8px 0 0;
-}
-.org-tree li:first-child::after {
-  border-radius: 8px 0 0 0;
-}
-.org-tree ul ul::before,
-.org-tree .org-grid::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 20px;
-  border-left: 1px solid var(--color-line-strong);
-}
-.org-tree > ul {
-  padding-top: 0;
-}
-/* Big teams: a wrapped grid under the manager instead of one very wide row. */
-.org-tree .org-grid {
-  position: relative;
-  padding-top: 20px;
-}
-
-/* Org chart canvas: a faint dot grid, so dragging around feels like moving over a surface. */
-.org-canvas {
-  background-color: var(--color-surface-2);
-  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
-}
-
 /* Native controls (select menus, scrollbars, date pickers) follow the theme. Windows draws <option>
    lists itself, so without this a dark page gets a white menu with the page's light text on it. */
 :root {
@@ -330,154 +319,34 @@ select optgroup {
   background-color: var(--surface);
   color: var(--ink);
 }
-/* ── Org chart: classic top-down tree with connector lines ─────────────── */
-.org-tree ul {
-  display: flex;
-  justify-content: center;
-  position: relative;
-  padding-top: 20px;
-}
-.org-tree li {
-  list-style: none;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 6px 0;
-}
-.org-tree li::before,
-.org-tree li::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 50%;
-  width: 50%;
-  height: 20px;
-  border-top: 1px solid var(--color-line-strong);
-}
-.org-tree li::after {
-  right: auto;
-  left: 50%;
-  border-left: 1px solid var(--color-line-strong);
-}
-.org-tree li:only-child::before,
-.org-tree li:only-child::after {
-  display: none;
-}
-.org-tree li:only-child {
-  padding-top: 0;
-}
-.org-tree li:first-child::before,
-.org-tree li:last-child::after {
-  border: 0 none;
-}
-.org-tree li:last-child::before {
-  border-right: 1px solid var(--color-line-strong);
-  border-radius: 0 8px 0 0;
-}
-.org-tree li:first-child::after {
-  border-radius: 8px 0 0 0;
-}
-.org-tree ul ul::before,
-.org-tree .org-grid::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 20px;
-  border-left: 1px solid var(--color-line-strong);
-}
-.org-tree > ul {
-  padding-top: 0;
-}
-/* Big teams: a wrapped grid under the manager instead of one very wide row. */
-.org-tree .org-grid {
-  position: relative;
-  padding-top: 20px;
-}
 
-/* Org chart canvas: a faint dot grid, so dragging around feels like moving over a surface. */
-.org-canvas {
-  background-color: var(--color-surface-2);
-  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
-}
-
-/* Unfilled demand in delta bars. */
+/* Unfilled or overdue share in a bar. */
 .hatch {
   background-image: repeating-linear-gradient(135deg, var(--bad-dot) 0 4px, transparent 4px 8px);
   opacity: 0.55;
 }
 
-/* Org chart: a top-down tree with elbow connectors drawn from the list structure. */
-.org-tree,
-.org-tree ul {
-  display: flex;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.org-tree ul {
+/* Hand-drawn controls: uneven corners and a faint second pencil line, as if drawn twice. */
+@utility sketch {
   position: relative;
-  padding-top: 22px;
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px !important;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -3px -2px -2px -3px;
+    border: 1.2px solid var(--ink);
+    border-radius: 14px 225px 12px 255px / 255px 12px 225px 14px;
+    opacity: 0.3;
+    pointer-events: none;
+  }
 }
-.org-tree li {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 22px 8px 0;
+
+/* Icons get a slight pen-line wobble (the filter lives in the root layout). */
+svg.lucide {
+  filter: url(#rough);
 }
-.org-tree > li {
-  padding-top: 0;
-}
-.org-tree li::before,
-.org-tree li::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 50%;
-  width: 50%;
-  height: 22px;
-  border-top: 2px solid var(--color-line-strong);
-}
-.org-tree li::after {
-  right: auto;
-  left: 50%;
-  border-left: 2px solid var(--color-line-strong);
-}
-.org-tree > li::before,
-.org-tree > li::after,
-.org-tree li:only-child::before {
-  display: none;
-}
-.org-tree li:only-child::after {
-  border-top: 0;
-}
-.org-tree li:first-child::before,
-.org-tree li:last-child::after {
-  border: 0 none;
-}
-.org-tree li:last-child::before {
-  border-right: 2px solid var(--color-line-strong);
-  border-radius: 0 8px 0 0;
-}
-.org-tree li:first-child::after {
-  border-radius: 8px 0 0 0;
-}
-.org-tree li:only-child::after {
-  border-radius: 0;
-}
-.org-tree ul::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 22px;
-  border-left: 2px solid var(--color-line-strong);
-}
-.org-tree ul > li:only-child::after {
-  border-left: 2px solid var(--color-line-strong);
-  border-top: 0;
+
+/* Headings carry no tracking in Century Gothic. */
+@layer base {
+  h1, h2, h3 { letter-spacing: 0; }
 }

@@ -4,7 +4,7 @@ import { cn } from "./ui";
 /** Underlined section tabs that live in the URL (?tab=), so a tab can be linked to and survives refresh. */
 export function TabNav({ base, current, tabs }: { base: string; current: string; tabs: { key: string; label: string; count?: number | null; alert?: boolean }[] }) {
   return (
-    <nav aria-label="Sections" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label="Sections" className="tab-row -mx-1 flex gap-1 border-b border-line">
       {tabs.map((t, i) => {
         const active = t.key === current;
         return (
@@ -27,7 +27,7 @@ export function TabNav({ base, current, tabs }: { base: string; current: string;
 /** The same look, for tabs that are filters with their own links. */
 export function LinkTabs({ tabs }: { tabs: { href: string; label: string; active: boolean; count?: number | null; alert?: boolean }[] }) {
   return (
-    <nav aria-label="Filters" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label="Filters" className="tab-row -mx-1 flex gap-1 border-b border-line">
       {tabs.map((t) => (
         <Link
           key={t.href + t.label}
