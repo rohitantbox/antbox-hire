@@ -3,8 +3,8 @@ import { boolean, date, index, integer, jsonb, pgSchema, text, timestamp, unique
 import type {
   ApplicationStage,
   CandidateSource,
+  CohortStage,
   DriveMode,
-  DriveStatus,
   EmploymentType,
   InterviewKind,
   InterviewStatus,
@@ -153,6 +153,8 @@ export const universityNotes = hire.table(
     universityId: uuid("university_id")
       .notNull()
       .references(() => universities.id, { onDelete: "cascade" }),
+    /** The cohort (opportunity) it was about, if one. */
+    cohortId: uuid("cohort_id"),
     happenedOn: date("happened_on").notNull(),
     kind: text("kind").$type<NoteKind>().notNull().default("NOTE"),
     body: text("body").notNull(),
@@ -162,30 +164,48 @@ export const universityNotes = hire.table(
   (t) => [index("university_notes_uni_idx").on(t.universityId, t.happenedOn)],
 );
 
-/** A hiring drive at a campus. Shortlisted, offers and joins are worked out from the applications tagged with it. */
-export const campusDrives = hire.table(
-  "campus_drives",
+/**
+ * A cohort: the opportunity on a university account, like a deal in a CRM. One hiring cycle's intake from that campus
+ * (e.g. "SDE, Jan 2027"), with a stage, a target number of hires and a probability. Targets roll up into the number
+ * we're hiring for: per role, per cycle and per university. How far it got (candidates, offers, hires) is worked out
+ * from the applications tagged with it.
+ */
+export const cohorts = hire.table(
+  "cohorts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     code: text("code").notNull().unique(),
     universityId: uuid("university_id")
       .notNull()
       .references(() => universities.id, { onDelete: "cascade" }),
-    /** The role the drive recruits for, if one. */
+    name: text("name").notNull(),
+    /** The hiring cycle it belongs to, e.g. "2027 placements". Targets are totalled per cycle. */
+    cycle: text("cycle").notNull(),
+    trackId: uuid("track_id").references(() => tracks.id),
+    /** The role its hires fill. */
     roleId: uuid("role_id").references(() => roles.id),
-    title: text("title").notNull(),
+    stage: text("stage").$type<CohortStage>().notNull().default("IDENTIFIED"),
+    /** How many we aim to hire from it. */
+    target: integer("target").notNull(),
+    /** 0-100. Defaults from the stage; can be set by hand. */
+    probability: integer("probability").notNull(),
     mode: text("mode").$type<DriveMode>().notNull().default("ON_CAMPUS"),
-    status: text("status").$type<DriveStatus>().notNull().default("PLANNED"),
+    /** When the drive or assessment happens on campus. */
     driveOn: date("drive_on"),
-    /** How many we hope to hire from it. */
-    target: integer("target"),
+    /** When the hires are expected to join (usually the Academy start). */
+    joinBy: date("join_by"),
+    ownerId: uuid("owner_id"),
     registered: integer("registered"),
     appeared: integer("appeared"),
+    nextStep: text("next_step"),
+    nextStepOn: date("next_step_on"),
+    closedOn: date("closed_on"),
+    lostReason: text("lost_reason"),
     notes: text("notes"),
     createdById: uuid("created_by_id"),
     ...timestamps,
   },
-  (t) => [index("campus_drives_uni_idx").on(t.universityId), index("campus_drives_on_idx").on(t.driveOn)],
+  (t) => [index("cohorts_uni_idx").on(t.universityId), index("cohorts_stage_idx").on(t.stage), index("cohorts_cycle_idx").on(t.cycle), index("cohorts_role_idx").on(t.roleId)],
 );
 
 // ── Roles, candidates, applications ─────────────────────────────────────
@@ -217,6 +237,8 @@ export const roles = hire.table(
     rounds: jsonb("rounds").$type<{ kind: InterviewKind; name: string }[]>().notNull(),
     /** Shown in AntBox People so employees can refer people for it. */
     referralsOpen: boolean("referrals_open").notNull().default(false),
+    /** Headcount is the sum of the targets of its cohorts (intern intakes fed by campuses). */
+    headcountFromCohorts: boolean("headcount_from_cohorts").notNull().default(false),
     /** The Finance budget line (scenario hire id) this role is paid from. */
     budgetLineId: text("budget_line_id"),
     /** The Trail client request this intake is meant to cover (its code, e.g. KUT-R06). */
@@ -253,8 +275,8 @@ export const candidates = hire.table(
     currentRole: text("current_role"),
     source: text("source").$type<CandidateSource>().notNull(),
     sourceDetail: text("source_detail"),
-    /** Campus drive they came through. */
-    driveId: uuid("drive_id").references(() => campusDrives.id),
+    /** The cohort (campus opportunity) they came through. */
+    cohortId: uuid("cohort_id").references(() => cohorts.id),
     /** People referral they came from and the employee who referred them. */
     referralId: uuid("referral_id"),
     referrerId: uuid("referrer_id"),
@@ -298,7 +320,7 @@ export const applications = hire.table(
     roleId: uuid("role_id")
       .notNull()
       .references(() => roles.id),
-    driveId: uuid("drive_id").references(() => campusDrives.id),
+    cohortId: uuid("cohort_id").references(() => cohorts.id),
     stage: text("stage").$type<ApplicationStage>().notNull().default("APPLIED"),
     stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
     /** The stage they reached before ending (for funnels). */
@@ -317,7 +339,7 @@ export const applications = hire.table(
   (t) => [
     index("applications_role_idx").on(t.roleId, t.stage),
     index("applications_candidate_idx").on(t.candidateId),
-    index("applications_drive_idx").on(t.driveId),
+    index("applications_cohort_idx").on(t.cohortId),
     // One open application per person per role.
     uniqueIndex("applications_one_open_idx")
       .on(t.candidateId, t.roleId)

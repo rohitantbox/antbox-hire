@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, candidates, feedback, interviewPanel, interviews, roles, universities } from "@/db/schema";
+import { applications, candidates, cohorts, feedback, interviewPanel, interviews, roles, universities } from "@/db/schema";
+import { OPEN_COHORT } from "@/lib/values";
 import { peopleV } from "@/db/views";
 import { todayIST } from "@/lib/dates";
 import { hireOrigin } from "./links";
@@ -70,6 +71,30 @@ export async function runDaily() {
         ...(email ? { ownerEmail: email, dueOn: u.nextStepOn } : {}),
         tags: ["hire", "university"],
         sourceUrl: `${origin}/universities/${u.id}`,
+      },
+    });
+    todos++;
+  }
+  // Cohort (opportunity) next steps due: one to-do per step and date, to the cohort's owner.
+  const opps = await db
+    .select({ c: cohorts, uniName: universities.name, email: peopleV.workEmail })
+    .from(cohorts)
+    .innerJoin(universities, eq(universities.id, cohorts.universityId))
+    .leftJoin(peopleV, eq(peopleV.id, cohorts.ownerId))
+    .where(and(sql`${cohorts.nextStepOn} <= ${todayIST()}`, inArray(cohorts.stage, OPEN_COHORT)));
+  for (const { c, uniName, email } of opps) {
+    await send({
+      target: "PIT",
+      path: "/api/internal/items",
+      key: `pit:cohort:${c.id}:${c.nextStepOn}`,
+      label: `Follow-up on ${c.name} at ${uniName}`,
+      body: {
+        title: `${uniName}, ${c.name}: ${c.nextStep ?? "follow up"}`,
+        space: s.pit_space,
+        description: `Cohort target ${c.target}. Log what happened and move the stage in Hire (link below).`,
+        ...(email ? { ownerEmail: email, dueOn: c.nextStepOn } : {}),
+        tags: ["hire", "cohort"],
+        sourceUrl: `${origin}/cohorts/${c.id}`,
       },
     });
     todos++;

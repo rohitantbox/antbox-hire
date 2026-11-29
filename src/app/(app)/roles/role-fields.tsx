@@ -39,8 +39,8 @@ export function RoleFields({
       <Field name="employmentType" label="Type">
         <OptionSelect name="employmentType" options={EMPLOYMENT_TYPES} value={role?.employmentType ?? (kind === "INTERN" ? "PAID_INTERN" : "FTE")} />
       </Field>
-      <Field name="headcount" label="How many">
-        <Input id="headcount" name="headcount" type="number" min={1} max={500} defaultValue={v("headcount") || "1"} />
+      <Field name="headcount" label="How many" hint={role?.headcountFromCohorts ? "Set by its cohorts' targets" : undefined}>
+        <Input id="headcount" name="headcount" type="number" min={1} max={500} defaultValue={v("headcount") || "1"} readOnly={role?.headcountFromCohorts} />
       </Field>
       <Field name="cohort" label="Cohort" hint="For intern intakes, e.g. Jan 2027">
         <Input id="cohort" name="cohort" defaultValue={v("cohort")} />
@@ -96,6 +96,14 @@ export function RoleFields({
       <Field name="rounds" label="Rounds after screening, one per line" className="sm:col-span-2" hint="Kind: name. Kinds are Assignment, Interview, Culture and values, Founder chat">
         <Textarea id="rounds" name="rounds" defaultValue={roundsText(role?.rounds ?? DEFAULT_ROUNDS[role?.kind ?? kind])} rows={4} className="font-mono text-[12.5px]" />
       </Field>
+      <div className="sm:col-span-2">
+        <Checkbox
+          name="headcountFromCohorts"
+          defaultChecked={role ? role.headcountFromCohorts : kind === "INTERN"}
+          label="Headcount is the total of its cohorts' targets"
+          hint="For intakes fed by campuses: link cohorts to this role on a university's page and their targets set how many we hire for"
+        />
+      </div>
       <div className="sm:col-span-2">
         <Checkbox name="referralsOpen" defaultChecked={role ? role.referralsOpen : kind === "INTERNAL"} label="Open for referrals" hint="Employees see it in AntBox People under Refer someone" />
       </div>

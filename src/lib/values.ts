@@ -154,8 +154,41 @@ export type NoteKind = keyof typeof NOTE_KINDS;
 
 export const DRIVE_MODES = { ON_CAMPUS: "On campus", VIRTUAL: "Virtual", POOL: "Pool drive" } as const;
 export type DriveMode = keyof typeof DRIVE_MODES;
-export const DRIVE_STATUSES = { PLANNED: "Planned", CONFIRMED: "Confirmed", DONE: "Done", CANCELLED: "Cancelled" } as const;
-export type DriveStatus = keyof typeof DRIVE_STATUSES;
+
+/** A cohort's pipeline, like a CRM opportunity's. Each stage has a default probability that its target turns into hires. */
+export const COHORT_STAGES = {
+  IDENTIFIED: "Identified",
+  TALKING: "Talking",
+  PROPOSAL: "Proposal sent",
+  COMMITTED: "Committed",
+  DRIVE: "Drive on",
+  WON: "Closed: hired",
+  LOST: "Closed: lost",
+} as const;
+export type CohortStage = keyof typeof COHORT_STAGES;
+export const COHORT_FLOW: CohortStage[] = ["IDENTIFIED", "TALKING", "PROPOSAL", "COMMITTED", "DRIVE", "WON"];
+export const OPEN_COHORT: CohortStage[] = ["IDENTIFIED", "TALKING", "PROPOSAL", "COMMITTED", "DRIVE"];
+/** From here on the campus has said yes: the target counts as committed. */
+export const COMMITTED_COHORT: CohortStage[] = ["COMMITTED", "DRIVE", "WON"];
+export const COHORT_PROBABILITY: Record<CohortStage, number> = { IDENTIFIED: 10, TALKING: 25, PROPOSAL: 50, COMMITTED: 80, DRIVE: 90, WON: 100, LOST: 0 };
+export const COHORT_HINT: Record<CohortStage, string> = {
+  IDENTIFIED: "A campus intake we'd like",
+  TALKING: "In conversation with the placement cell",
+  PROPOSAL: "Our proposal or drive brief is with them",
+  COMMITTED: "They've confirmed slots and dates",
+  DRIVE: "The drive is running; candidates are coming in",
+  WON: "Done: the hires are made",
+  LOST: "Not happening this cycle",
+};
+export const COHORT_LOST_REASONS = {
+  TIMING: "Dates didn't work",
+  COMPETITION: "Went with other recruiters",
+  POLICY: "College policy (stipend floor, dream offers…)",
+  NO_RESPONSE: "Stopped responding",
+  QUALITY: "Talent wasn't a fit",
+  OURS: "We pulled out",
+  OTHER: "Other",
+} as const;
 
 // ── Referrals (People's statuses) ───────────────────────────────────────
 
@@ -214,7 +247,7 @@ export const is = {
   contactRole: (v: unknown): v is ContactRole => typeof v === "string" && v in CONTACT_ROLES,
   noteKind: (v: unknown): v is NoteKind => typeof v === "string" && v in NOTE_KINDS,
   driveMode: (v: unknown): v is DriveMode => typeof v === "string" && v in DRIVE_MODES,
-  driveStatus: (v: unknown): v is DriveStatus => typeof v === "string" && v in DRIVE_STATUSES,
+  cohortStage: (v: unknown): v is CohortStage => typeof v === "string" && v in COHORT_STAGES,
 };
 
 export const options = <T extends Record<string, string>>(o: T) => keys(o).map((k) => ({ value: k, label: o[k] }));

@@ -1,6 +1,6 @@
 {
-  "id": "a8b093a0-0116-4f65-84d1-ad38c957417a",
-  "prevId": "0941fd8e-545d-4385-a286-8e691717deec",
+  "id": "c805de96-b6d6-4c79-8f66-c2d86133f5be",
+  "prevId": "7a1a9659-0672-4c20-9645-930c992cf028",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33,8 +33,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "drive_id": {
-          "name": "drive_id",
+        "cohort_id": {
+          "name": "cohort_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -154,11 +154,11 @@
           "method": "btree",
           "concurrently": false
         },
-        "applications_drive_idx": {
-          "name": "applications_drive_idx",
+        "applications_cohort_idx": {
+          "name": "applications_cohort_idx",
           "columns": [
             {
-              "expression": "drive_id",
+              "expression": "cohort_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -221,13 +221,13 @@
           "onUpdate": "no action",
           "onDelete": "no action"
         },
-        "applications_drive_id_campus_drives_id_fk": {
-          "name": "applications_drive_id_campus_drives_id_fk",
+        "applications_cohort_id_cohorts_id_fk": {
+          "name": "applications_cohort_id_cohorts_id_fk",
           "tableFrom": "applications",
           "columnsFrom": [
-            "drive_id"
+            "cohort_id"
           ],
-          "tableTo": "campus_drives",
+          "tableTo": "cohorts",
           "schemaTo": "hire",
           "columnsTo": [
             "id"
@@ -344,182 +344,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "hire.campus_drives": {
-      "name": "campus_drives",
-      "schema": "hire",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "university_id": {
-          "name": "university_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role_id": {
-          "name": "role_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ON_CAMPUS'"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PLANNED'"
-        },
-        "drive_on": {
-          "name": "drive_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target": {
-          "name": "target",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "registered": {
-          "name": "registered",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "appeared": {
-          "name": "appeared",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "campus_drives_uni_idx": {
-          "name": "campus_drives_uni_idx",
-          "columns": [
-            {
-              "expression": "university_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "campus_drives_on_idx": {
-          "name": "campus_drives_on_idx",
-          "columns": [
-            {
-              "expression": "drive_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "campus_drives_university_id_universities_id_fk": {
-          "name": "campus_drives_university_id_universities_id_fk",
-          "tableFrom": "campus_drives",
-          "columnsFrom": [
-            "university_id"
-          ],
-          "tableTo": "universities",
-          "schemaTo": "hire",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "campus_drives_role_id_roles_id_fk": {
-          "name": "campus_drives_role_id_roles_id_fk",
-          "tableFrom": "campus_drives",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "tableTo": "roles",
-          "schemaTo": "hire",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "campus_drives_code_unique": {
-          "name": "campus_drives_code_unique",
-          "columns": [
-            "code"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "hire.candidates": {
       "name": "candidates",
       "schema": "hire",
@@ -627,8 +451,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "drive_id": {
-          "name": "drive_id",
+        "cohort_id": {
+          "name": "cohort_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -822,13 +646,13 @@
           "onUpdate": "no action",
           "onDelete": "no action"
         },
-        "candidates_drive_id_campus_drives_id_fk": {
-          "name": "candidates_drive_id_campus_drives_id_fk",
+        "candidates_cohort_id_cohorts_id_fk": {
+          "name": "candidates_cohort_id_cohorts_id_fk",
           "tableFrom": "candidates",
           "columnsFrom": [
-            "drive_id"
+            "cohort_id"
           ],
-          "tableTo": "campus_drives",
+          "tableTo": "cohorts",
           "schemaTo": "hire",
           "columnsTo": [
             "id"
@@ -872,6 +696,280 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "hire.cohorts": {
+      "name": "cohorts",
+      "schema": "hire",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cycle": {
+          "name": "cycle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "track_id": {
+          "name": "track_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'IDENTIFIED'"
+        },
+        "target": {
+          "name": "target",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "probability": {
+          "name": "probability",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ON_CAMPUS'"
+        },
+        "drive_on": {
+          "name": "drive_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "join_by": {
+          "name": "join_by",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "registered": {
+          "name": "registered",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeared": {
+          "name": "appeared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_step": {
+          "name": "next_step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_step_on": {
+          "name": "next_step_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lost_reason": {
+          "name": "lost_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cohorts_uni_idx": {
+          "name": "cohorts_uni_idx",
+          "columns": [
+            {
+              "expression": "university_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "cohorts_stage_idx": {
+          "name": "cohorts_stage_idx",
+          "columns": [
+            {
+              "expression": "stage",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "cohorts_cycle_idx": {
+          "name": "cohorts_cycle_idx",
+          "columns": [
+            {
+              "expression": "cycle",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "cohorts_role_idx": {
+          "name": "cohorts_role_idx",
+          "columns": [
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "cohorts_university_id_universities_id_fk": {
+          "name": "cohorts_university_id_universities_id_fk",
+          "tableFrom": "cohorts",
+          "columnsFrom": [
+            "university_id"
+          ],
+          "tableTo": "universities",
+          "schemaTo": "hire",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "cohorts_track_id_tracks_id_fk": {
+          "name": "cohorts_track_id_tracks_id_fk",
+          "tableFrom": "cohorts",
+          "columnsFrom": [
+            "track_id"
+          ],
+          "tableTo": "tracks",
+          "schemaTo": "hire",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "cohorts_role_id_roles_id_fk": {
+          "name": "cohorts_role_id_roles_id_fk",
+          "tableFrom": "cohorts",
+          "columnsFrom": [
+            "role_id"
+          ],
+          "tableTo": "roles",
+          "schemaTo": "hire",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cohorts_code_unique": {
+          "name": "cohorts_code_unique",
+          "columns": [
+            "code"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1771,6 +1869,13 @@
           "notNull": true,
           "default": false
         },
+        "headcount_from_cohorts": {
+          "name": "headcount_from_cohorts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "budget_line_id": {
           "name": "budget_line_id",
           "type": "text",
@@ -2344,6 +2449,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "cohort_id": {
+          "name": "cohort_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "happened_on": {
           "name": "happened_on",

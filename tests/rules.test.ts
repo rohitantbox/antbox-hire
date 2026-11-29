@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalReasons, calendarLink, canMove, furthest, median, missingFeedback, nextStage, normaliseMobile, normaliseUrl, phoneKey, retainUntil, unheld } from "@/lib/rules";
+import { approvalReasons, calendarLink, canMove, canMoveCohort, cohortPlan, furthest, headcountFromCohorts, median, missingFeedback, nextStage, normaliseMobile, normaliseUrl, phoneKey, retainUntil, unheld } from "@/lib/rules";
 
 describe("contact details", () => {
   it("normalises Indian mobiles the same way People does", () => {
@@ -91,5 +91,41 @@ describe("privacy and helpers", () => {
     expect(median([])).toBeNull();
     expect(median([5, 1, 3])).toBe(3);
     expect(median([1, 2, 3, 4])).toBe(3);
+  });
+});
+
+describe("cohorts (campus opportunities)", () => {
+  it("moves like a CRM opportunity", () => {
+    expect(canMoveCohort("IDENTIFIED", "COMMITTED")).toBe(true);
+    expect(canMoveCohort("COMMITTED", "PROPOSAL")).toBe(true);
+    expect(canMoveCohort("COMMITTED", "IDENTIFIED")).toBe(false);
+    expect(canMoveCohort("DRIVE", "LOST")).toBe(true);
+    expect(canMoveCohort("LOST", "TALKING")).toBe(true);
+    expect(canMoveCohort("WON", "LOST")).toBe(false);
+  });
+  it("adds targets up into the hiring plan", () => {
+    const p = cohortPlan([
+      { stage: "DRIVE", target: 5, probability: 90, hired: 1 },
+      { stage: "PROPOSAL", target: 4, probability: 50, hired: 0 },
+      { stage: "WON", target: 3, probability: 100, hired: 4 },
+      { stage: "LOST", target: 10, probability: 0, hired: 0 },
+    ]);
+    // Lost doesn't count; a closed-as-hired cohort counts what it actually hired.
+    expect(p.target).toBe(5 + 4 + 4);
+    expect(p.committed).toBe(5 + 4);
+    // 5 × 90% + 4 × 50% + 4 hired = 4.5 + 2 + 4
+    expect(p.weighted).toBe(11);
+    expect(p.hired).toBe(5);
+    expect(p.gap).toBe(8);
+    expect(p.open).toBe(2);
+  });
+  it("doesn't count a closed cohort's shortfall as still to hire", () => {
+    const p = cohortPlan([{ stage: "WON", target: 3, probability: 100, hired: 1 }]);
+    expect(p.target).toBe(1);
+    expect(p.gap).toBe(0);
+  });
+  it("sets a role's headcount from its cohorts, never below one", () => {
+    expect(headcountFromCohorts([{ stage: "COMMITTED", target: 5 }, { stage: "LOST", target: 9 }, { stage: "IDENTIFIED", target: 2 }])).toBe(7);
+    expect(headcountFromCohorts([])).toBe(1);
   });
 });

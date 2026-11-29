@@ -7,6 +7,7 @@ import { median, pct } from "@/lib/rules";
 import { CANDIDATE_SOURCES, FLOW, isPositive, REJECT_REASONS, stageIndex, type ApplicationStage, type CandidateSource, type RoleKind } from "@/lib/values";
 import { namesOf } from "./people";
 import { budgetLines, demand } from "./roles";
+import { listCohorts, planOf } from "./cohorts";
 import { visibleRoleIds } from "./scope";
 
 const DAY = 86_400_000;
@@ -119,14 +120,29 @@ export async function insights(viewer: Viewer, range: Range) {
 /** Plan against reality: Finance's budget lines and Trail's demand next to what the pipeline holds. */
 export async function planVsPipeline(viewer: Viewer) {
   if (!can(viewer, "insights.view")) return null;
-  const [budget, need, live] = await Promise.all([
+  const [budget, need, live, opps] = await Promise.all([
     budgetLines(),
     demand(),
     db
       .select({ id: roles.id, code: roles.code, title: roles.title, kind: roles.kind, headcount: roles.headcount, status: roles.status, budgetLineId: roles.budgetLineId, demandCode: roles.demandCode })
       .from(roles)
       .where(inArray(roles.status, ["OPEN", "ON_HOLD", "FILLED", "DRAFT"])),
+    listCohorts(viewer, {}),
   ]);
+  // The hiring plan: cohort targets totalled per cycle, and per track within each cycle.
+  const byCycle = new Map<string, typeof opps>();
+  for (const c of opps) byCycle.set(c.cycle, [...(byCycle.get(c.cycle) ?? []), c]);
+  const plan = [...byCycle.entries()].map(([cycle, list]) => {
+    const tracksIn = new Map<string, typeof list>();
+    for (const c of list) tracksIn.set(c.trackName ?? "No track", [...(tracksIn.get(c.trackName ?? "No track") ?? []), c]);
+    return {
+      cycle,
+      cohorts: list.length,
+      universities: new Set(list.map((c) => c.universityId)).size,
+      plan: planOf(list),
+      tracks: [...tracksIn.entries()].map(([track, l]) => ({ track, cohorts: l.length, plan: planOf(l) })).sort((a, b) => b.plan.target - a.plan.target),
+    };
+  });
   const counts = live.length
     ? await db
         .select({ roleId: applications.roleId, stage: applications.stage })
@@ -141,6 +157,7 @@ export async function planVsPipeline(viewer: Viewer) {
     budget: budget.map((b) => ({ ...b, roles: roleStats.filter((r) => r.budgetLineId === b.lineId) })),
     unbudgeted: roleStats.filter((r) => r.kind === "INTERNAL" && r.status !== "FILLED" && !r.budgetLineId),
     demand: need.map((d) => ({ ...d, roles: roleStats.filter((r) => r.demandCode === d.code) })),
+    plan,
     connected: { finance: budget.length > 0, trail: need.length > 0 },
   };
 }

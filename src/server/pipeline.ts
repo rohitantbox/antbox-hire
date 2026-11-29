@@ -48,7 +48,7 @@ async function requireEditable(viewer: Viewer, appId: string) {
 }
 
 /** Put a candidate on a role. One open application per person per role. */
-export async function addToRole(viewer: Actor, candidateId: string, roleId: string, opts: { driveId?: string | null; stage?: ApplicationStage; tx?: Tx } = {}) {
+export async function addToRole(viewer: Actor, candidateId: string, roleId: string, opts: { cohortId?: string | null; stage?: ApplicationStage; tx?: Tx } = {}) {
   if (!can(viewer, "pipeline.edit")) throw new HireError("You can't change the pipeline.");
   if (!(await canSeeRole(viewer, roleId))) throw new HireError("That role isn't one of yours.");
   const run = async (tx: Tx) => {
@@ -63,9 +63,11 @@ export async function addToRole(viewer: Actor, candidateId: string, roleId: stri
     if (open) throw new HireError(`They're already on ${role.code} (${open.code}).`);
     const code = await nextCode("A", 4, tx);
     const stage = opts.stage ?? "APPLIED";
+    // Someone who came through a campus cohort counts against it on this role too.
+    const [cand] = await tx.select({ cohortId: candidates.cohortId }).from(candidates).where(eq(candidates.id, candidateId)).limit(1);
     const [app] = await tx
       .insert(applications)
-      .values({ code, candidateId, roleId, driveId: opts.driveId ?? null, stage, furthestStage: stage, ownerId: role.recruiterId ?? viewer.id, createdById: viewer.id })
+      .values({ code, candidateId, roleId, cohortId: opts.cohortId ?? cand?.cohortId ?? null, stage, furthestStage: stage, ownerId: role.recruiterId ?? viewer.id, createdById: viewer.id })
       .returning();
     await tx.insert(stageEvents).values({ applicationId: app.id, fromStage: null, toStage: stage, byId: viewer.id });
     await tx.update(candidates).set({ retainUntil: null, updatedAt: new Date() }).where(eq(candidates.id, candidateId));

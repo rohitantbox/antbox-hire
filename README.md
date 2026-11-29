@@ -29,7 +29,8 @@ npm run dev
 | My interviews | Rounds you're on; scorecards are independent until you submit yours |
 | Referrals | People's referrals: take in or decline; the referrer follows the status in People |
 | Offers | Approval, sent, accepted; accepted means hired and handed to People |
-| Universities | Campuses by stage, contacts, conversation log, drives and yield |
+| Universities | Each campus as an account: relationship, contacts, activity, its cohorts and what they add up to |
+| Cohorts | Each hiring intake from a campus as an opportunity: stage, target, probability, funnel; a pipeline board per cycle |
 | Numbers | Funnel, sources, campuses, speed, offers, interviewer calibration, budget (Finance) and demand (Trail) |
 
 Never commit candidate data (`data/`, `*.xlsx`, `*.csv` are git-ignored).

@@ -63,7 +63,7 @@ export function readCandidate(raw: Record<string, unknown>) {
     currentRole: txt(raw.currentRole, 120),
     source,
     sourceDetail: txt(raw.sourceDetail, 160),
-    driveId: txt(raw.driveId) ?? null,
+    cohortId: txt(raw.cohortId) ?? null,
     ownerId: txt(raw.ownerId) ?? null,
     tags: String(raw.tags ?? "")
       .split(",")

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { CANDIDATE_SOURCES, OFFER_STATUSES, OVERALL, OVERALL_TONE, ROLE_STATUSES, STAGES, UNIVERSITY_STAGES, type ApplicationStage, type CandidateSource, type OfferStatus, type Overall, type RoleStatus, type UniversityStage } from "@/lib/values";
+import { CANDIDATE_SOURCES, COHORT_STAGES, OFFER_STATUSES, OVERALL, OVERALL_TONE, ROLE_STATUSES, STAGES, UNIVERSITY_STAGES, type ApplicationStage, type CandidateSource, type CohortStage, type OfferStatus, type Overall, type RoleStatus, type UniversityStage } from "@/lib/values";
 import { Badge, cn, Select } from "./ui";
 
 /** Small display pieces shared by Hire's screens. Server-renderable. */
@@ -127,5 +127,60 @@ export function Checkbox({ name, label, defaultChecked, hint }: { name: string; 
         {hint ? <span className="block text-[12px] text-muted">{hint}</span> : null}
       </span>
     </label>
+  );
+}
+
+// ── Cohorts and the hiring plan ─────────────────────────────────────────
+
+export function CohortStageBadge({ stage }: { stage: CohortStage }) {
+  const tone = stage === "WON" ? "ok" : stage === "LOST" ? "neutral" : stage === "COMMITTED" || stage === "DRIVE" ? "brand" : stage === "PROPOSAL" ? "warn" : "neutral";
+  return (
+    <Badge tone={tone} dot>
+      {COHORT_STAGES[stage]}
+    </Badge>
+  );
+}
+
+export type Plan = { target: number; committed: number; weighted: number; hired: number; gap: number };
+
+/**
+ * Hired, committed and target on one bar: green is hired, solid purple is committed but not hired yet, pale purple is
+ * the rest of the target. The tick is the forecast (open targets weighted by probability, plus hires made).
+ */
+export function PlanBar({ plan, className }: { plan: Plan; className?: string }) {
+  const max = Math.max(1, plan.target, plan.hired);
+  const w = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100))}%`;
+  const committedLeft = Math.max(0, plan.committed - plan.hired);
+  return (
+    <div className={cn("relative h-2.5 w-full overflow-hidden rounded-full bg-brand-soft", className)} role="img" aria-label={`${plan.hired} hired, ${plan.committed} committed, ${plan.target} target, ${plan.weighted} forecast`}>
+      <div className="absolute inset-0 flex">
+        <span className="h-full shrink-0 bg-ok-dot" style={{ width: w(plan.hired) }} />
+        <span className="h-full shrink-0 bg-brand/70" style={{ width: w(committedLeft) }} />
+      </div>
+      {plan.weighted > 0 ? <span aria-hidden className="absolute inset-y-0 w-0.5 bg-ink/60" style={{ left: `calc(${w(plan.weighted)} - 1px)` }} /> : null}
+    </div>
+  );
+}
+
+/** The four plan numbers with the bar, for headers and cards. */
+export function PlanSummary({ plan, compact = false }: { plan: Plan; compact?: boolean }) {
+  const items: [string, number, string?][] = [
+    ["Target", plan.target],
+    ["Committed", plan.committed],
+    ["Forecast", plan.weighted],
+    ["Hired", plan.hired, "text-ok"],
+  ];
+  return (
+    <div className={compact ? "space-y-1.5" : "space-y-3"}>
+      <dl className={cn("grid grid-cols-4", compact ? "gap-2" : "gap-4")}>
+        {items.map(([label, n, tone]) => (
+          <div key={label}>
+            <dt className={cn("text-muted", compact ? "text-[11px]" : "text-[12.5px]")}>{label}</dt>
+            <dd className={cn("font-display font-semibold tabular-nums", compact ? "text-[15px]" : "text-[24px] leading-tight", n > 0 ? tone : undefined)}>{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <PlanBar plan={plan} />
+    </div>
   );
 }

@@ -195,15 +195,36 @@ await q(`INSERT INTO hire_referrals_v (referral_id, referrer_id, referrer_employ
   ($4,$5,'ANT-0004',$6,'Preview Referral Two','preview.two@example.com',null,'SDR at a SaaS startup','WORKED_TOGETHER','Wants to move into CS.', now(), 'SUBMITTED', now() - interval '1 day'),
   ($7,$2,'ANT-0006',null,'Preview Referral Three','preview.three@example.com',null,'Pre-final year, ECE','FRIEND',null, now(), 'SUBMITTED', now() - interval '2 days')`, [id(), adarsh, rSde, id(), ritesh, rLead, id()]);
 
-// Campus drives.
-await q(`INSERT INTO hire.campus_drives (code, university_id, role_id, title, mode, status, drive_on, target, registered, appeared) VALUES
-  ('D-001',$1,$2,'SDE intake, Jan 2027','ON_CAMPUS','CONFIRMED',$3,5,180,95),
-  ('D-002',$4,$2,'SDE intake, Jan 2027','VIRTUAL','PLANNED',$5,3,null,null),
-  ('D-003',$1,$6,'CS intake, Jan 2027','ON_CAMPUS','DONE',$7,3,120,70)`, [kiit, rSde, dateAgo(-9), iiit, dateAgo(-16), rCs, dateAgo(25)]);
-await q("UPDATE hire.applications SET drive_id = (SELECT id FROM hire.campus_drives WHERE code='D-001') WHERE role_id=$1 AND candidate_id IN (SELECT id FROM hire.candidates WHERE university_id=$2)", [rSde, kiit]);
+// Cohorts: the opportunities on each university account. Targets roll up into the hiring plan.
+const cohort = async (uni, name, cycle, trackId, roleId, stage, target, prob, extra = {}) => {
+  const cid = id();
+  await q(
+    `INSERT INTO hire.cohorts (id, code, university_id, name, cycle, track_id, role_id, stage, target, probability, mode, drive_on, join_by, owner_id, registered, appeared, next_step, next_step_on, lost_reason, closed_on)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+    [cid, code("CH", 3), uni, name, cycle, trackId, roleId, stage, target, prob, extra.mode ?? "ON_CAMPUS", extra.drive ?? null, extra.join ?? "2027-01-04", extra.owner ?? anuja, extra.registered ?? null, extra.appeared ?? null, extra.next ?? null, extra.nextOn ?? null, extra.lost ?? null, extra.closed ?? null],
+  );
+  return cid;
+};
+const C27 = "2027 placements";
+const chKiitSde = await cohort(kiit, "SDE, Jan 2027", C27, sde, rSde, "DRIVE", 5, 90, { drive: dateAgo(3), registered: 180, appeared: 95, next: "Share the shortlist with the TPO", nextOn: dateAgo(-1) });
+const chIiitSde = await cohort(iiit, "SDE, Jan 2027", C27, sde, rSde, "COMMITTED", 3, 80, { mode: "VIRTUAL", drive: dateAgo(-16), next: "Send the drive brief", nextOn: dateAgo(1) });
+const chKiitCs = await cohort(kiit, "Inbound & CS, Jan 2027", C27, cs, rCs, "WON", 3, 100, { drive: dateAgo(25), registered: 120, appeared: 70, closed: dateAgo(10) });
+await cohort(soa, "SDE, Jan 2027", C27, sde, rSde, "PROPOSAL", 4, 50, { next: "Follow up on the proposal", nextOn: dateAgo(-4) });
+await cohort(nitr, "SDE, Jan 2027", C27, sde, rSde, "TALKING", 3, 25, { owner: rohit, next: "Pitch to the dean", nextOn: dateAgo(-10) });
+await cohort(soa, "Inbound & CS, Jan 2027", C27, cs, rCs, "IDENTIFIED", 3, 10);
+await cohort(iiit, "GTM, Feb 2027", C27, gtm, null, "LOST", 2, 0, { lost: "POLICY", closed: dateAgo(8) });
+await cohort(kiit, "SDE, Jul 2027", "2027 summer", sde, null, "IDENTIFIED", 6, 10, { join: "2027-07-05" });
+await q("UPDATE hire.roles SET headcount_from_cohorts = true WHERE id IN ($1, $2)", [rSde, rCs]);
+await q(`UPDATE hire.roles r SET headcount = greatest(1, (SELECT coalesce(sum(target),0) FROM hire.cohorts c WHERE c.role_id = r.id AND c.stage <> 'LOST')) WHERE headcount_from_cohorts`);
+// Tag campus candidates with their cohort.
+await q("UPDATE hire.applications a SET cohort_id = $1 FROM hire.candidates c WHERE c.id = a.candidate_id AND a.role_id = $2 AND c.university_id = $3", [chKiitSde, rSde, kiit]);
+await q("UPDATE hire.applications a SET cohort_id = $1 FROM hire.candidates c WHERE c.id = a.candidate_id AND a.role_id = $2 AND c.university_id = $3", [chIiitSde, rSde, iiit]);
+await q("UPDATE hire.applications a SET cohort_id = $1 FROM hire.candidates c WHERE c.id = a.candidate_id AND a.role_id = $2 AND c.university_id = $3", [chKiitCs, rCs, kiit]);
+await q("UPDATE hire.applications SET cohort_id = $1 WHERE id = $2", [chKiitCs, csHired]);
+await q("UPDATE hire.candidates c SET cohort_id = a.cohort_id FROM hire.applications a WHERE a.candidate_id = c.id AND a.cohort_id IS NOT NULL");
+await q(`INSERT INTO hire.university_notes (university_id, cohort_id, happened_on, kind, body, by_id) VALUES ($1,$2,$3,'MEETING','Drive day went well: 95 took the test, 14 cleared it. Interviews on campus next week.',$4)`, [kiit, chKiitSde, dateAgo(3), anuja]);
 await q("UPDATE hire.code_counters SET last = last");
 for (const [p, l] of Object.entries(counter)) await q("INSERT INTO hire.code_counters (scope, last) VALUES ($1,$2) ON CONFLICT (scope) DO UPDATE SET last = excluded.last", [p, l]);
-await q("INSERT INTO hire.code_counters (scope, last) VALUES ('D', 3) ON CONFLICT (scope) DO UPDATE SET last = 3");
 
 const r = await q("SELECT (SELECT count(*) FROM hire.candidates) candidates, (SELECT count(*) FROM hire.applications) applications, (SELECT count(*) FROM hire.interviews) interviews, (SELECT count(*) FROM hire.feedback) feedback");
 console.log(r.rows[0]);

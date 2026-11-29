@@ -8,7 +8,7 @@ import { rupees } from "@/lib/rules";
 import { EMPLOYMENT_TYPES, FLOW, INTERVIEW_KINDS, REJECT_REASONS, STAGES, type ApplicationStage, type RejectReason } from "@/lib/values";
 import { DialogForm } from "@/components/dialog-form";
 import { Field } from "@/components/field";
-import { ago, day, RoleStatusBadge, sourceLabel, Votes, when } from "@/components/hire";
+import { ago, CohortStageBadge, day, PlanSummary, RoleStatusBadge, sourceLabel, Votes, when } from "@/components/hire";
 import { Empty, Panel, Row, Rows } from "@/components/kit";
 import { buttonClass, cn, PageHeader, Property, Select } from "@/components/ui";
 import { listCandidates } from "@/server/candidates";
@@ -16,6 +16,7 @@ import { listActivePeople, namesOf } from "@/server/people";
 import { roleBoard } from "@/server/pipeline";
 import { budgetLines, demand, getRole } from "@/server/roles";
 import { listTracks } from "@/server/settings";
+import { cohortsForRole, planOf } from "@/server/cohorts";
 import { addExistingAction, updateRoleAction } from "../actions";
 import { RoleFields } from "../role-fields";
 
@@ -30,7 +31,7 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
   const role = await getRole(user, id);
   if (!role) notFound();
   const editor = can(user, "roles.edit");
-  const [board, tracks, people, budget, need, names, pool] = await Promise.all([
+  const [board, tracks, people, budget, need, names, pool, feeding] = await Promise.all([
     roleBoard(user, id),
     editor ? listTracks() : Promise.resolve([]),
     editor ? listActivePeople() : Promise.resolve([]),
@@ -38,7 +39,9 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
     demand(),
     namesOf([role.hiringManagerId, role.recruiterId]),
     can(user, "pipeline.edit") ? listCandidates(user, { limit: 300 }) : Promise.resolve([]),
+    cohortsForRole(user, id),
   ]);
+  const feedPlan = planOf(feeding);
   const live = board.filter((b) => !["REJECTED", "WITHDRAWN"].includes(b.a.stage));
   const ended = board.filter((b) => ["REJECTED", "WITHDRAWN"].includes(b.a.stage));
   const hired = board.filter((b) => b.a.stage === "HIRED").length;
@@ -60,6 +63,7 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
         description={
           <>
             <b>{hired}</b> of <b>{role.headcount}</b> hired, <b>{live.length - hired}</b> in the pipeline.
+            {role.headcountFromCohorts && feeding.length ? <> Headcount comes from {feeding.length} campus cohort{feeding.length === 1 ? "" : "s"}.</> : null}
             {role.targetDate ? <> Hire by {day(role.targetDate)}.</> : null}
           </>
         }
@@ -132,6 +136,29 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
           })}
         </div>
       </div>
+
+      {feeding.length ? (
+        <Panel title="Campus cohorts feeding this role" count={feeding.length} className="mb-10" action={<Link href="/cohorts" className="text-[12.5px] text-brand">Pipeline</Link>}>
+          <div className="mx-0 rounded-[14px] border border-line bg-surface p-5">
+            <PlanSummary plan={feedPlan} compact />
+            <ul className="mt-4 divide-y divide-line">
+              {feeding.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                  <Link href={`/cohorts/${c.id}`} className="min-w-0 truncate hover:text-brand">
+                    {c.name} · <span className="text-muted">{c.universityName}</span>
+                  </Link>
+                  <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                    <span>
+                      {c.funnel.hired}/{c.target}
+                    </span>
+                    <CohortStageBadge stage={c.stage} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+      ) : null}
 
       <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
         <Panel title="Not proceeding" count={ended.length}>

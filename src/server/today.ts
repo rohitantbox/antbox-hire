@@ -9,6 +9,17 @@ import { waitingTooLong } from "./referrals";
 import { visibleRoleIds } from "./scope";
 import { getSettings } from "./settings";
 import { campusAgenda } from "./universities";
+import { cycles, listCohorts, planOf } from "./cohorts";
+
+/** The newest hiring cycle's plan: what the campus cohorts add up to. */
+async function currentPlan(viewer: Viewer) {
+  if (!can(viewer, "universities.view")) return null;
+  const [cycle] = await cycles();
+  if (!cycle) return null;
+  const list = await listCohorts(viewer, { cycle });
+  const plan = planOf(list);
+  return { cycle, plan, open: plan.open };
+}
 
 /** Applications sitting in one open stage longer than the setting, oldest first. */
 export async function stuckApplications(viewer: Viewer) {
@@ -30,13 +41,14 @@ export async function stuckApplications(viewer: Viewer) {
 /** Everything the home screen shows, for one person. */
 export async function today(viewer: Viewer) {
   const s = await getSettings();
-  const [interviews, stuck, offers, referrals, campus, erase] = await Promise.all([
+  const [interviews, stuck, offers, referrals, campus, erase, plan] = await Promise.all([
     myInterviews(viewer),
     stuckApplications(viewer),
     listOffers(viewer),
     can(viewer, "referrals.triage") ? waitingTooLong(viewer).then(async (late) => ({ late, all: late })) : Promise.resolve({ late: [], all: [] }),
     campusAgenda(viewer),
     can(viewer, "candidates.edit") ? dueForErasure() : Promise.resolve([]),
+    currentPlan(viewer),
   ]);
   const now = Date.now();
   const dueMs = s.feedback_due_hours * 3_600_000;
@@ -50,5 +62,5 @@ export async function today(viewer: Viewer) {
   const toSend = offers.filter((o) => o.o.status === "APPROVED");
   const waitingAnswer = offers.filter((o) => o.o.status === "SENT");
   const handOver = offers.filter((o) => o.o.status === "ACCEPTED" && !o.o.employeeId);
-  return { upcoming, owed, lateFeedback, stuck, toApprove, toSend, waitingAnswer, handOver, referralsLate: referrals.late, campus, erase };
+  return { upcoming, owed, lateFeedback, stuck, toApprove, toSend, waitingAnswer, handOver, referralsLate: referrals.late, campus, erase, plan };
 }

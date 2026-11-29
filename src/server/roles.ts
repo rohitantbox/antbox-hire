@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, offers, roles, tracks } from "@/db/schema";
+import { applications, cohorts, offers, roles, tracks } from "@/db/schema";
+import { headcountFromCohorts } from "@/lib/rules";
 import { budgetV, demandV } from "@/db/views";
 import { can, type Viewer } from "@/lib/permissions";
 import { todayIST } from "@/lib/dates";
@@ -98,6 +99,7 @@ function readRole(raw: RoleInput, existing?: RoleRow) {
     payMax: payMax as number | null,
     rounds,
     referralsOpen: raw.referralsOpen === "on" || raw.referralsOpen === true,
+    headcountFromCohorts: raw.headcountFromCohorts === "on" || raw.headcountFromCohorts === true,
     budgetLineId: txt(raw.budgetLineId, 100),
     demandCode: txt(raw.demandCode, 40),
   };
@@ -124,6 +126,8 @@ export async function updateRole(viewer: Viewer & { name: string }, id: string, 
   const [before] = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
   if (!before) throw new HireError("That role no longer exists.");
   const v = readRole(raw, before);
+  // A role fed by cohorts takes its headcount from their targets, not from the form.
+  if (v.headcountFromCohorts) v.headcount = headcountFromCohorts(await db.select({ stage: cohorts.stage, target: cohorts.target }).from(cohorts).where(eq(cohorts.roleId, id)));
   const closing = (v.status === "FILLED" || v.status === "CLOSED") && LIVE_ROLE_STATUSES.includes(before.status);
   const row = await db.transaction(async (tx) => {
     const [r] = await tx

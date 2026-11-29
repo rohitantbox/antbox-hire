@@ -34,10 +34,14 @@ Rules (same as Trail):
    - Conflict of interest: a referrer can't sit on their candidate's panel.
    - Assignments (Proof of Work): brief link, due date, submission link.
 5. **Offers.** Stipend or CTC, joining and end dates. Needs an admin's approval when it's above the role's band, over the budget line, or for a full-time hire. Accepted → **handed to People** as an onboarding joiner; the referral is marked Hired.
-6. **University relations.** Universities by stage (Intro, Pitch, MoU draft, Signed, Active, Paused), tier, owner and next step; contacts (TPO, faculty, coordinators); a conversation log; MoU dates; campus drives with a funnel (registered, appeared, then shortlisted, offers and joins worked out from applications). Yield per university.
+6. **University relations, run like a CRM.**
+   - **Each university is an account:** relationship stage (Intro, Pitch, MoU draft, Signed, Active, Paused), tier, owner, next step, MoU dates, contacts (TPO, faculty, coordinators), and one activity log across everything with that campus.
+   - **Each cohort is an opportunity on the account:** one hiring intake from that campus in a hiring cycle (e.g. "SDE, Jan 2027" in "2027 placements"). It has a pipeline stage (Identified → Talking → Proposal sent → Committed → Drive on → Closed: hired, or Closed: lost with a reason), a **target number of hires**, a probability (from the stage, editable), drive and joining dates, an owner, the role it fills and its own next step. Its funnel (registered, appeared, candidates, screened, interviewed, offered, hired) is worked out from the people tagged with it.
+   - **Targets roll up into what we're hiring for.** Per cycle, per track, per university and per role: target (every cohort not lost; a closed-as-hired one counts what it actually hired), committed (the campus said yes), forecast (open targets × probability, plus hires made), hired, and still to hire. An intern role can take its headcount from its cohorts, so adding, growing or losing a cohort changes how many the role hires for.
+   - A pipeline board of every cohort by stage, filtered by cycle, with each column's target and forecast.
 7. **Referrals.** People's referrals arrive in an inbox: take in (creates the candidate and application) or decline. Every stage change sends the status the referrer sees back to People. No referral bonus, ever.
-8. **Today.** My interviews, feedback I owe, referrals waiting, stuck applications, offers to approve or send, university follow-ups.
-9. **Numbers.** Funnel, conversion by source and by university, time to hire, time in stage, offer acceptance, interviewer pass rate against the panel, demand from Trail and the budget from Finance.
+8. **Today.** The current cycle's hiring plan, my interviews, feedback I owe, referrals waiting, stuck applications, offers to approve or send, drives coming up, account and cohort follow-ups.
+9. **Numbers.** The hiring plan by cycle and track, funnel, conversion by source and by university, time to hire, time in stage, offer acceptance, interviewer pass rate against the panel, demand from Trail and the budget from Finance.
 10. **Privacy (DPDP).** Consent recorded per candidate. Not hired → kept for a set time (a setting, default 365 days), then flagged; "Erase" removes personal fields and the CV, and keeps only anonymous numbers.
 
 ## Access (granted in People → Roles & access)

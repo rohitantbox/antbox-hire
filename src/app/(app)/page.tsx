@@ -6,7 +6,7 @@ import { todayIST } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { rupees } from "@/lib/rules";
 import { INTERVIEW_KINDS, STAGES } from "@/lib/values";
-import { ago, day, when } from "@/components/hire";
+import { ago, day, PlanSummary, when } from "@/components/hire";
 import { Empty, Flag, Panel, Row, Rows, TextLink } from "@/components/kit";
 import { Badge, buttonClass, PageHeader } from "@/components/ui";
 import { today } from "@/server/today";
@@ -43,6 +43,14 @@ export default async function TodayPage() {
   return (
     <>
       <PageHeader eyebrow={GREETING.format(new Date())} title={`Hi ${first}`} description={lede} />
+      {t.plan && t.plan.plan.target ? (
+        <Link href={`/cohorts?cycle=${encodeURIComponent(t.plan.cycle)}`} className="lift mb-10 block rounded-[14px] border border-line bg-surface p-5">
+          <p className="mb-2 text-[12.5px] font-medium text-ink-2">
+            Hiring plan · {t.plan.cycle} · {t.plan.open} open cohort{t.plan.open === 1 ? "" : "s"}
+          </p>
+          <PlanSummary plan={t.plan.plan} />
+        </Link>
+      ) : null}
       {nothing ? (
         <Empty icon={<PartyPopper size={18} />} action={can(user, "roles.edit") ? <Link href="/roles/new" className={buttonClass("primary", undefined, "sm")}>Open a role</Link> : null}>
           You&apos;re all caught up.
@@ -125,11 +133,11 @@ export default async function TodayPage() {
           {t.campus.followUps.length || t.campus.drives.length ? (
             <Panel title="Campus" count={t.campus.followUps.length + t.campus.drives.length} action={<TextLink href="/universities">Universities</TextLink>}>
               <Rows>
-                {t.campus.drives.map(({ d, uniName }) => (
-                  <Row key={d.id} href={`/universities/${d.universityId}`} title={`${d.title} at ${uniName}`} why={`Campus drive${d.target ? ` · hoping for ${d.target}` : ""}`} meta={day(d.driveOn)} />
+                {t.campus.drives.map(({ c, uniName }) => (
+                  <Row key={c.id} href={`/cohorts/${c.id}`} title={`${c.name} at ${uniName}`} why={`Campus drive · target ${c.target}`} meta={day(c.driveOn)} />
                 ))}
-                {t.campus.followUps.map((u) => (
-                  <Row key={u.id} href={`/universities/${u.id}`} title={u.name} why={u.nextStep ?? "Follow up"} meta={<Flag tone={u.nextStepOn! <= todayIST() ? "bad" : "neutral"}>{day(u.nextStepOn)}</Flag>} />
+                {t.campus.followUps.map((f) => (
+                  <Row key={f.key} href={f.href} title={f.title} why={f.step ?? "Follow up"} meta={<Flag tone={f.on <= todayIST() ? "bad" : "neutral"}>{day(f.on)}</Flag>} />
                 ))}
               </Rows>
             </Panel>

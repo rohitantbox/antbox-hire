@@ -2,7 +2,7 @@
  * Hire's rules as pure functions, so they're unit-tested and the server and screens agree.
  */
 import { addDays, format } from "date-fns";
-import { FLOW, isOpenStage, stageIndex, type ApplicationStage, type EmploymentType, type InterviewStatus } from "./values";
+import { COHORT_FLOW, COMMITTED_COHORT, FLOW, isOpenStage, OPEN_COHORT, stageIndex, type ApplicationStage, type CohortStage, type EmploymentType, type InterviewStatus } from "./values";
 
 // ── Contact details ─────────────────────────────────────────────────────
 
@@ -155,4 +155,52 @@ export function median(xs: number[]): number | null {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
+// ── Cohorts (campus opportunities) ──────────────────────────────────────
+
+/** Where a cohort can go: forward any number of stages, back one, to Lost from any open stage, or reopen from closed. */
+export function canMoveCohort(from: CohortStage, to: CohortStage): boolean {
+  if (from === to) return false;
+  if (to === "LOST") return OPEN_COHORT.includes(from);
+  if (from === "WON" || from === "LOST") return OPEN_COHORT.includes(to);
+  const i = COHORT_FLOW.indexOf(from);
+  const j = COHORT_FLOW.indexOf(to);
+  return j > i || j === i - 1;
+}
+
+export type CohortForPlan = { stage: CohortStage; target: number; probability: number; hired: number };
+
+/**
+ * The hiring plan from a set of cohorts:
+ * - target: what we're hiring for (every cohort that isn't lost; a closed-as-hired cohort counts what it actually hired,
+ *   so a shortfall there isn't still 'to hire')
+ * - committed: targets the campus has said yes to
+ * - weighted: open targets × probability, plus hires already made, the forecast
+ * - hired, and the gap still to hire
+ */
+export function cohortPlan(list: CohortForPlan[]) {
+  let target = 0;
+  let committed = 0;
+  let weighted = 0;
+  let hired = 0;
+  let open = 0;
+  for (const c of list) {
+    hired += c.hired;
+    if (c.stage === "LOST") continue;
+    const t = c.stage === "WON" ? c.hired : c.target;
+    target += t;
+    if (COMMITTED_COHORT.includes(c.stage)) committed += t;
+    if (c.stage === "WON") weighted += c.hired;
+    else {
+      open++;
+      weighted += Math.max(c.hired, (c.target * c.probability) / 100);
+    }
+  }
+  return { target, committed, weighted: Math.round(weighted), hired, gap: Math.max(0, target - hired), open };
+}
+
+/** A role fed by cohorts hires for the sum of their targets (lost cohorts don't count). Never below one. */
+export function headcountFromCohorts(list: { stage: CohortStage; target: number }[]) {
+  return Math.max(1, list.filter((c) => c.stage !== "LOST").reduce((t, c) => t + c.target, 0));
 }

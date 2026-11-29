@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     "interviews",
     ...(can(user, "referrals.triage") ? (["referrals"] as const) : []),
     ...(can(user, "offers.view") ? (["offers"] as const) : []),
-    ...(can(user, "universities.view") ? (["universities"] as const) : []),
+    ...(can(user, "universities.view") ? (["universities", "cohorts"] as const) : []),
     ...(can(user, "insights.view") ? (["insights"] as const) : []),
   ];
   const newOptions: NewOption[] = [
@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...(can(user, "roles.edit") ? [{ label: "Open a role", href: "/roles/new" }] : []),
     ...(can(user, "candidates.edit") ? [{ label: "Add a candidate", href: "/candidates/new" }] : []),
     ...(can(user, "referrals.triage") ? [{ label: "Referrals inbox", href: "/referrals" }] : []),
-    ...(can(user, "universities.view") ? [{ label: "Universities", href: "/universities" }] : []),
+    ...(can(user, "universities.view") ? [{ label: "Universities", href: "/universities" }, { label: "Cohort pipeline", href: "/cohorts" }] : []),
     ...(can(user, "insights.view") ? [{ label: "Hiring numbers", href: "/insights" }] : []),
     ...(can(user, "settings.manage") ? [{ label: "Settings", href: "/settings" }, { label: "Connections to People and Pit", href: "/settings/connections" }] : []),
   ];

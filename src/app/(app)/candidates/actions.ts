@@ -7,7 +7,7 @@ import { HireError } from "@/server/errors";
 import { createCandidate, eraseCandidate, updateCandidate } from "@/server/candidates";
 import { addToRole } from "@/server/pipeline";
 
-const FIELDS = ["fullName", "email", "mobile", "city", "linkedinUrl", "githubUrl", "portfolioUrl", "universityId", "collegeName", "degree", "branch", "gradYear", "currentRole", "source", "sourceDetail", "driveId", "ownerId", "tags", "notes", "consent", "consentHow"];
+const FIELDS = ["fullName", "email", "mobile", "city", "linkedinUrl", "githubUrl", "portfolioUrl", "universityId", "collegeName", "degree", "branch", "gradYear", "currentRole", "source", "sourceDetail", "cohortId", "ownerId", "tags", "notes", "consent", "consentHow"];
 const read = (fd: FormData) => Object.fromEntries(FIELDS.map((k) => [k, fd.get(k) ?? undefined]));
 const fileOf = (fd: FormData) => {
   const f = fd.get("cv");
@@ -26,7 +26,7 @@ export async function createCandidateAction(_p: ActionResult, fd: FormData): Pro
     const row = await createCandidate(user, read(fd), fileOf(fd));
     let appId: string | null = null;
     if (roleId) {
-      const app = await addToRole(user, row.id, roleId, { driveId: String(fd.get("driveId") ?? "") || null }).catch((e) => {
+      const app = await addToRole(user, row.id, roleId, { cohortId: String(fd.get("cohortId") ?? "") || null }).catch((e) => {
         if (e instanceof HireError) return null;
         throw e;
       });

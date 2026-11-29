@@ -11,16 +11,16 @@ type Opt = { id: string; name: string };
 export function CandidateFields({
   c,
   universities,
-  drives,
+  cohorts,
   people,
   defaults = {},
   isNew,
 }: {
   c?: CandidateRow;
   universities: { id: string; name: string; city: string | null }[];
-  drives: { id: string; code: string; title: string; universityId: string }[];
+  cohorts: { id: string; code: string; name: string; universityName: string }[];
   people: Opt[];
-  defaults?: { universityId?: string; driveId?: string; source?: string };
+  defaults?: { universityId?: string; cohortId?: string; source?: string };
   isNew?: boolean;
 }) {
   const v = (k: keyof CandidateRow) => (c?.[k] === null || c?.[k] === undefined ? "" : String(c[k]));
@@ -88,8 +88,8 @@ export function CandidateFields({
         <Field name="sourceDetail" label="Detail" hint="Which job board, which leaderboard, who sent them">
           <Input id="sourceDetail" name="sourceDetail" defaultValue={v("sourceDetail")} />
         </Field>
-        <Field name="driveId" label="Campus drive">
-          <OptionSelect name="driveId" options={drives.map((d) => ({ value: d.id, label: `${d.code} · ${d.title}` }))} value={c?.driveId ?? defaults.driveId} placeholder="None" />
+        <Field name="cohortId" label="Campus cohort" hint="Counts them against that cohort's target">
+          <OptionSelect name="cohortId" options={cohorts.map((d) => ({ value: d.id, label: `${d.name} · ${d.universityName}` }))} value={c?.cohortId ?? defaults.cohortId} placeholder="None" />
         </Field>
         <Field name="ownerId" label="Owner">
           <PersonSelect name="ownerId" people={people} value={c?.ownerId} />

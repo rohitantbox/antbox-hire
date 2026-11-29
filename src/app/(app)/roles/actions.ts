@@ -7,7 +7,7 @@ import { HireError } from "@/server/errors";
 import { createRole, updateRole } from "@/server/roles";
 import { addToRole } from "@/server/pipeline";
 
-const FIELDS = ["kind", "title", "trackId", "employmentType", "headcount", "cohort", "location", "workMode", "description", "hiringManagerId", "recruiterId", "status", "targetDate", "payMin", "payMax", "rounds", "referralsOpen", "budgetLineId", "demandCode", "closedReason"];
+const FIELDS = ["kind", "title", "trackId", "employmentType", "headcount", "cohort", "location", "workMode", "description", "hiringManagerId", "recruiterId", "status", "targetDate", "payMin", "payMax", "rounds", "referralsOpen", "headcountFromCohorts", "budgetLineId", "demandCode", "closedReason"];
 const read = (fd: FormData) => Object.fromEntries(FIELDS.map((k) => [k, fd.get(k) ?? undefined]));
 
 function fail(e: unknown): ActionResult {

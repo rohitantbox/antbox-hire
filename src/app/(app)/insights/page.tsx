@@ -206,6 +206,53 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
         </div>
       )}
 
+      {plan && plan.plan.length ? (
+        <Panel title="Hiring plan from campus cohorts" className="mt-12" description="Every cohort's target, by hiring cycle and track. Committed = the campus has said yes; forecast = open targets × probability, plus hires made.">
+          <DataTable minWidth={760}>
+            <thead>
+              <tr>
+                <th className={th}>Cycle and track</th>
+                <th className={th}>Cohorts</th>
+                <th className={th}>Target</th>
+                <th className={th}>Committed</th>
+                <th className={th}>Forecast</th>
+                <th className={th}>Hired</th>
+                <th className={th}>Still to hire</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.plan.flatMap((c) => [
+                <tr key={c.cycle} className="bg-surface-2/50">
+                  <td className={cn(td, "font-semibold")}>
+                    <Link href={`/cohorts?cycle=${encodeURIComponent(c.cycle)}`} className="hover:text-brand">
+                      {c.cycle}
+                    </Link>
+                    <span className="block text-[12px] font-normal text-muted">{c.universities} universit{c.universities === 1 ? "y" : "ies"}</span>
+                  </td>
+                  <Num value={c.cohorts} />
+                  <td className={cn(td, "font-semibold text-ink")}>{c.plan.target}</td>
+                  <Num value={c.plan.committed} />
+                  <Num value={c.plan.weighted} tone={c.plan.weighted < c.plan.target * 0.8 ? "warn" : undefined} />
+                  <Num value={c.plan.hired} tone={c.plan.hired ? "ok" : undefined} />
+                  <Num value={c.plan.gap} />
+                </tr>,
+                ...c.tracks.map((t) => (
+                  <tr key={`${c.cycle}-${t.track}`}>
+                    <td className={cn(td, "pl-9")}>{t.track}</td>
+                    <Num value={t.cohorts} />
+                    <Num value={t.plan.target} />
+                    <Num value={t.plan.committed} />
+                    <Num value={t.plan.weighted} />
+                    <Num value={t.plan.hired} tone={t.plan.hired ? "ok" : undefined} />
+                    <Num value={t.plan.gap} />
+                  </tr>
+                )),
+              ])}
+            </tbody>
+          </DataTable>
+        </Panel>
+      ) : null}
+
       {plan ? (
         <div className="mt-12 grid gap-12 lg:grid-cols-2">
           <Panel title="Budget from Finance" description={plan.connected.finance ? "Hiring lines in the scenario marked as the budget." : "Finance hasn't shared its budget with Hire yet (view hire_budget_v)."}>

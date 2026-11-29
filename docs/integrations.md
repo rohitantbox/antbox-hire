@@ -77,7 +77,8 @@ Suggested behaviour, matching Trail's brief: match an existing employee on perso
 |---|---|---|
 | Approve the offer for X | The approver in Settings (or triage) | An offer needs approval |
 | Feedback for X: round | The interviewer | Their scorecard is past the due hours (daily job) |
-| University: next step | The relationship owner | The next step date arrives (daily job) |
+| University: next step | The relationship owner | The account's next step date arrives (daily job) |
+| University, cohort: next step | The cohort's owner | A cohort's next step date arrives (daily job) |
 
 Pit has no "close from the calling app" yet, so these are closed in Pit. If Pit adds an upsert like Trail's `PUT /api/internal/todos`, Hire can switch to it so done work closes by itself.
 

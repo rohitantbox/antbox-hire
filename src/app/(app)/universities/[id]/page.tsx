@@ -3,20 +3,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail, Phone, Plus, Star } from "lucide-react";
 import { requireCapability } from "@/lib/session";
+import { cohortPlan } from "@/lib/rules";
 import { can } from "@/lib/permissions";
 import { daysFromTodayIST, todayIST } from "@/lib/dates";
-import { pct } from "@/lib/rules";
-import { CONTACT_ROLES, DRIVE_MODES, DRIVE_STATUSES, NOTE_KINDS, STAGES, UNIVERSITY_STAGES, type UniversityStage } from "@/lib/values";
+import { CONTACT_ROLES, NOTE_KINDS, OPEN_COHORT, STAGES, UNIVERSITY_STAGES, type UniversityStage } from "@/lib/values";
 import { ActionButton } from "@/components/action-button";
 import { DialogForm } from "@/components/dialog-form";
-import { ago, day, Ext, UniStageBadge } from "@/components/hire";
+import { ago, CohortStageBadge, day, Ext, PlanBar, PlanSummary, UniStageBadge } from "@/components/hire";
 import { Empty, Flag, Panel, Row, Rows } from "@/components/kit";
-import { buttonClass, cn, PageHeader, Property } from "@/components/ui";
+import { PageHeader, Property } from "@/components/ui";
 import { listActivePeople, namesOf } from "@/server/people";
 import { rolePicker } from "@/server/roles";
+import { listTracks } from "@/server/settings";
+import { cycles } from "@/server/cohorts";
 import { getUniversity } from "@/server/universities";
-import { contactAction, driveAction, noteAction, removeContactAction, stageAction, updateUniversityAction } from "../actions";
-import { ContactFields, DriveFields, NoteFields, UniversityFields } from "../fields";
+import { contactAction, createCohortAction, noteAction, removeContactAction, stageAction, updateUniversityAction } from "../actions";
+import { CohortFields, ContactFields, NoteFields, UniversityFields } from "../fields";
 
 export const metadata: Metadata = { title: "University" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,10 +30,11 @@ export default async function UniversityPage({ params }: PageProps<"/universitie
   const user = await requireCapability("universities.view");
   const data = await getUniversity(user, id);
   if (!data) notFound();
-  const { u, contacts, notes, drives, people: alumni, funnel } = data;
+  const { u, contacts, notes, cohorts: opps, people: alumni, funnel, plan } = data;
   const edit = can(user, "universities.edit");
-  const [people, roles] = await Promise.all([edit ? listActivePeople() : Promise.resolve([]), edit ? rolePicker(user) : Promise.resolve([])]);
-  const names = await namesOf([u.ownerId, ...notes.map((n) => n.byId)]);
+  const [people, roles, tracks, cycleList] = await Promise.all([edit ? listActivePeople() : Promise.resolve([]), edit ? rolePicker(user) : Promise.resolve([]), edit ? listTracks() : Promise.resolve([]), cycles()]);
+  const names = await namesOf([u.ownerId, ...notes.map((n) => n.n.byId), ...opps.map((c) => c.ownerId)]);
+  const open = opps.filter((c) => OPEN_COHORT.includes(c.stage));
   const today = todayIST();
   const late = u.nextStepOn && u.nextStepOn <= today;
   const next = NEXT[u.stage];
@@ -66,99 +69,86 @@ export default async function UniversityPage({ params }: PageProps<"/universitie
               <DialogForm label="Edit" title={`Edit ${u.name}`} action={updateUniversityAction.bind(null, u.id)} submitLabel="Save">
                 <UniversityFields u={u} people={people} />
               </DialogForm>
-              <DialogForm label="Log a touch" variant="primary" title={`Log a conversation with ${u.name}`} action={noteAction.bind(null, u.id)} submitLabel="Log it">
-                <NoteFields contacts={contacts} />
+              <DialogForm label="Log a touch" title={`Log a conversation with ${u.name}`} action={noteAction.bind(null, u.id)} submitLabel="Log it">
+                <NoteFields contacts={contacts} cohorts={open.map((c) => ({ id: c.id, name: c.name }))} />
+              </DialogForm>
+              <DialogForm label="New cohort" variant="primary" icon={<Plus size={14} aria-hidden />} title={`New cohort at ${u.name}`} action={createCohortAction.bind(null, u.id)} submitLabel="Add cohort">
+                <CohortFields roles={roles} tracks={tracks} people={people} cycles={cycleList} />
               </DialogForm>
             </>
           ) : null
         }
       />
 
-      <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          ["Candidates", funnel.candidates],
-          ["Screened", funnel.screened],
-          ["Interviewed", funnel.interviewed],
-          ["Offered", funnel.offered],
-          ["Hired", funnel.hired],
-        ].map(([label, n], i) => (
-          <div key={label} className="rounded-[14px] border border-line bg-surface p-4">
-            <p className="text-[12.5px] text-muted">{label}</p>
-            <p className={cn("mt-1.5 font-display text-[24px] leading-none font-semibold tabular-nums", label === "Hired" && Number(n) > 0 && "text-ok")}>{n}</p>
-            {i > 0 && funnel.candidates ? <p className="mt-1.5 text-[12px] text-muted">{pct(Number(n), funnel.candidates)}% of candidates</p> : null}
-          </div>
-        ))}
-      </div>
+      <section className="mb-10 grid gap-6 rounded-[14px] border border-line bg-surface p-5 md:grid-cols-[1.4fr_1fr]">
+        <div>
+          <p className="mb-2 text-[12.5px] font-medium text-ink-2">Hiring plan from {u.name.split(" (")[0]} · every cycle</p>
+          <PlanSummary plan={plan} />
+        </div>
+        <dl className="grid grid-cols-3 gap-3 self-end text-center">
+          {[
+            ["Candidates", funnel.candidates],
+            ["Interviewed", funnel.interviewed],
+            ["Hired", funnel.hired],
+          ].map(([label, n]) => (
+            <div key={label} className="rounded-[10px] bg-surface-2 px-2 py-2">
+              <dd className="font-display text-[18px] font-semibold tabular-nums">{n}</dd>
+              <dt className="text-[11px] text-muted">{label}</dt>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
         <div className="space-y-10">
-          <Panel
-            title="Campus drives"
-            count={drives.length}
-            action={
-              edit ? (
-                <DialogForm label="Plan a drive" icon={<Plus size={14} aria-hidden />} title={`New drive at ${u.name}`} action={driveAction.bind(null, u.id, null)} submitLabel="Save">
-                  <DriveFields roles={roles} />
-                </DialogForm>
-              ) : null
-            }
-          >
-            {drives.length ? (
-              <ul className="space-y-3">
-                {drives.map(({ d, roleCode, roleTitle, funnel: f }) => (
-                  <li key={d.id} className="rounded-[14px] border border-line bg-surface p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[14.5px] font-medium">{d.title}</p>
-                        <p className="mt-0.5 text-[12.5px] text-muted">
-                          {d.code} · {DRIVE_MODES[d.mode]} · {day(d.driveOn)} · {DRIVE_STATUSES[d.status]}
-                          {roleCode ? ` · for ${roleCode} ${roleTitle}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        {can(user, "candidates.edit") ? (
-                          <Link href={`/candidates/new?driveId=${d.id}`} className={buttonClass("secondary", undefined, "sm")}>
-                            Add a candidate
-                          </Link>
-                        ) : null}
-                        {edit ? (
-                          <DialogForm label="Edit" variant="ghost" title={`Edit ${d.title}`} action={driveAction.bind(null, u.id, d.id)} submitLabel="Save">
-                            <DriveFields d={d} roles={roles} />
-                          </DialogForm>
-                        ) : null}
-                      </div>
-                    </div>
-                    <ol className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
-                      {[
-                        ["Registered", d.registered],
-                        ["Appeared", d.appeared],
-                        ["In Hire", f.candidates],
-                        ["Interviewed", f.interviewed],
-                        ["Offered", f.offered],
-                        ["Hired", f.hired],
-                      ].map(([label, n]) => (
-                        <li key={String(label)} className="rounded-[10px] bg-surface-2 px-2 py-2">
-                          <span className="block font-display text-[17px] font-semibold tabular-nums">{n ?? "-"}</span>
-                          <span className="text-[11px] text-muted">{label}</span>
-                        </li>
-                      ))}
-                    </ol>
-                    {d.target ? <p className="mt-2 text-[12.5px] text-muted">Hoping to hire {d.target}{f.hired ? `; ${f.hired} so far` : ""}.</p> : null}
+          <Panel title="Cohorts" description="Each hiring intake with this campus, like opportunities on an account." count={opps.length}>
+            {opps.length ? (
+              <ul className="space-y-2.5">
+                {opps.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/cohorts/${c.id}`} className="lift block rounded-[14px] border border-line bg-surface p-4">
+                      <span className="flex flex-wrap items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block text-[14.5px] font-medium text-ink">{c.name}</span>
+                          <span className="mt-0.5 block text-[12.5px] text-muted">
+                            {c.code} · {c.cycle}
+                            {c.roleCode ? ` · fills ${c.roleCode}` : ""}
+                            {c.driveOn ? ` · drive ${day(c.driveOn)}` : ""}
+                            {c.ownerId && names.get(c.ownerId) ? ` · ${names.get(c.ownerId)}` : ""}
+                          </span>
+                        </span>
+                        <CohortStageBadge stage={c.stage} />
+                      </span>
+                      <span className="mt-3 flex items-center gap-3 text-[12.5px] tabular-nums">
+                        <span className="shrink-0">
+                          <b>{c.funnel.hired}</b>
+                          <span className="text-muted"> of {c.target} hired · {c.probability}%</span>
+                        </span>
+                        <PlanBar className="h-1.5" plan={{ ...cohortPlan([{ stage: c.stage, target: c.target, probability: c.probability, hired: c.funnel.hired }]), weighted: 0 }} />
+                      </span>
+                      {c.nextStep ? <span className={`mt-2 block text-[12px] ${c.nextStepOn && c.nextStepOn <= today ? "font-medium text-bad" : "text-ink-2"}`}>Next: {c.nextStep}{c.nextStepOn ? ` by ${day(c.nextStepOn)}` : ""}</span> : null}
+                    </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <Empty>No drives yet.</Empty>
+              <Empty>No cohorts yet. Add the next intake you&apos;re discussing with them.</Empty>
             )}
           </Panel>
 
-          <Panel title="Conversations" count={notes.length}>
+          <Panel title="Activity" count={notes.length}>
             {notes.length ? (
               <ol className="space-y-4 px-4 md:px-5">
-                {notes.map((n) => (
+                {notes.map(({ n, cohortName }) => (
                   <li key={n.id} className="border-l-2 border-line pl-4">
                     <p className="text-[12.5px] text-muted">
                       {NOTE_KINDS[n.kind]} · {day(n.happenedOn)} · {(n.byId && names.get(n.byId)) ?? "Someone"}
+                      {cohortName ? (
+                        <>
+                          {" "}
+                          · <Link href={`/cohorts/${n.cohortId}`} className="text-brand">{cohortName}</Link>
+                        </>
+                      ) : null}
                     </p>
                     <p className="mt-0.5 text-[13.5px] whitespace-pre-line">{n.body}</p>
                   </li>

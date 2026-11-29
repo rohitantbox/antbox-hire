@@ -6,7 +6,8 @@ import { OptionSelect } from "@/components/hire";
 import { PageHeader } from "@/components/ui";
 import { listActivePeople } from "@/server/people";
 import { rolePicker } from "@/server/roles";
-import { drivePicker, universityPicker } from "@/server/universities";
+import { universityPicker } from "@/server/universities";
+import { cohortPicker } from "@/server/cohorts";
 import { createCandidateAction } from "../actions";
 import { CandidateFields } from "../candidate-fields";
 
@@ -16,9 +17,9 @@ export default async function NewCandidatePage({ searchParams }: PageProps<"/can
   const user = await requireCapability("candidates.edit");
   const sp = await searchParams;
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
-  const [unis, drives, people, roles] = await Promise.all([universityPicker(), drivePicker(), listActivePeople(), rolePicker(user)]);
-  const drive = drives.find((d) => d.id === str("driveId"));
-  const roleId = str("roleId") ?? drive?.roleId ?? undefined;
+  const [unis, cohorts, people, roles] = await Promise.all([universityPicker(), cohortPicker(), listActivePeople(), rolePicker(user)]);
+  const cohort = cohorts.find((d) => d.id === str("cohortId"));
+  const roleId = str("roleId") ?? cohort?.roleId ?? undefined;
   return (
     <>
       <PageHeader crumbs={[{ label: "Candidates", href: "/candidates" }, { label: "New" }]} title="Add a candidate" description="One record per person. We check email and mobile against everyone in Hire and AntBox People." />
@@ -27,7 +28,7 @@ export default async function NewCandidatePage({ searchParams }: PageProps<"/can
           <Field name="roleId" label="Put them on a role">
             <OptionSelect name="roleId" options={roles.map((r) => ({ value: r.id, label: `${r.code} · ${r.title}` }))} value={roleId} placeholder="Not yet" />
           </Field>
-          <CandidateFields universities={unis} drives={drives} people={people} defaults={{ universityId: str("universityId") ?? drive?.universityId, driveId: str("driveId"), source: drive ? "CAMPUS" : undefined }} isNew />
+          <CandidateFields universities={unis} cohorts={cohorts} people={people} defaults={{ universityId: str("universityId") ?? cohort?.universityId, cohortId: str("cohortId"), source: cohort ? "CAMPUS" : undefined }} isNew />
         </ActionForm>
       </div>
     </>

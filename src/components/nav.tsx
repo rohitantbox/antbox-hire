@@ -14,6 +14,7 @@ import {
   Menu,
   Plus,
   Sun,
+  Target,
   UserPlus,
   Users,
   X,
@@ -22,7 +23,7 @@ import {
 import type { NavSummary } from "@/server/nav";
 import { buttonClass, cn } from "./ui";
 
-export type NavKey = "today" | "roles" | "candidates" | "interviews" | "referrals" | "offers" | "universities" | "insights";
+export type NavKey = "today" | "roles" | "candidates" | "interviews" | "referrals" | "offers" | "universities" | "cohorts" | "insights";
 
 type Item = {
   key: NavKey;
@@ -50,6 +51,7 @@ const ITEMS: Item[] = [
   { key: "referrals", href: "/referrals", label: "Referrals", icon: HeartHandshake, match: ["/referrals"], count: (s) => (s.referrals ? { n: s.referrals } : null) },
   { key: "offers", href: "/offers", label: "Offers", icon: HandCoins, match: ["/offers"], count: (s) => (s.approvals ? { n: s.approvals, label: `${s.approvals} to approve`, tone: "bad" } : null) },
   { key: "universities", href: "/universities", label: "Universities", short: "Campus", icon: GraduationCap, match: ["/universities"] },
+  { key: "cohorts", href: "/cohorts", label: "Cohorts", icon: Target, match: ["/cohorts"] },
   { key: "insights", href: "/insights", label: "Numbers", icon: BarChart3, match: ["/insights"] },
 ];
 

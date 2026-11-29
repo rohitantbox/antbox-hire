@@ -1,14 +1,15 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, campusDrives, candidates, roles, universities, universityContacts, universityNotes } from "@/db/schema";
+import { applications, candidates, cohorts, roles, universities, universityContacts, universityNotes } from "@/db/schema";
 import { can, type Viewer } from "@/lib/permissions";
 import { normaliseEmail, normaliseMobile, normaliseUrl } from "@/lib/rules";
 import { todayIST } from "@/lib/dates";
-import { is, type ApplicationStage, type DriveMode, type DriveStatus, type UniversityStage } from "@/lib/values";
+import { is, OPEN_COHORT, type UniversityStage } from "@/lib/values";
 import { audit, diff } from "./audit";
 import { nextCode } from "./codes";
 import { HireError } from "./errors";
+import { emptyFunnel, funnels, listCohorts, planOf } from "./cohorts";
 
 const txt = (v: unknown, max = 200) => {
   const s = String(v ?? "").trim();
@@ -135,104 +136,48 @@ export async function logNote(viewer: Viewer, universityId: string, raw: Record<
   const nextStep = txt(raw.nextStep, 200);
   const nextStepOn = isoDate(raw.nextStepOn);
   await db.transaction(async (tx) => {
-    await tx.insert(universityNotes).values({ universityId, kind, body, happenedOn, byId: viewer.id });
-    if (nextStep || nextStepOn) await tx.update(universities).set({ nextStep, nextStepOn }).where(eq(universities.id, universityId));
+    const cohortId = txt(raw.cohortId) ?? null;
+    await tx.insert(universityNotes).values({ universityId, cohortId, kind, body, happenedOn, byId: viewer.id });
+    // The next step lands on the cohort the touch was about, otherwise on the account.
+    if (nextStep || nextStepOn) {
+      if (cohortId) await tx.update(cohorts).set({ nextStep, nextStepOn }).where(and(eq(cohorts.id, cohortId), eq(cohorts.universityId, universityId)));
+      else await tx.update(universities).set({ nextStep, nextStepOn }).where(eq(universities.id, universityId));
+    }
     const contactId = txt(raw.contactId);
     if (contactId) await tx.update(universityContacts).set({ lastSpokeOn: happenedOn }).where(and(eq(universityContacts.id, contactId), eq(universityContacts.universityId, universityId)));
     await audit({ actorId: viewer.id, action: "university.note", entity: "university", entityId: universityId, changes: { note: { from: null, to: kind } } }, tx);
   });
 }
 
-export async function saveDrive(viewer: Viewer, universityId: string, raw: Record<string, unknown>, driveId?: string) {
-  need(viewer);
-  const title = txt(raw.title, 120);
-  if (!title) throw new HireError("Check the highlighted fields.", { title: "Name the drive, e.g. 'SDE intake, Jan 2027'." });
-  const mode = String(raw.mode || "ON_CAMPUS") as DriveMode;
-  const status = String(raw.status || "PLANNED") as DriveStatus;
-  if (!is.driveMode(mode) || !is.driveStatus(status)) throw new HireError("Pick the mode and status.");
-  const values = {
-    title,
-    mode,
-    status,
-    roleId: txt(raw.roleId) ?? null,
-    driveOn: isoDate(raw.driveOn),
-    target: int(raw.target, 5000),
-    registered: int(raw.registered),
-    appeared: int(raw.appeared),
-    notes: txt(raw.notes, 2000),
-  };
-  await db.transaction(async (tx) => {
-    if (driveId) await tx.update(campusDrives).set(values).where(and(eq(campusDrives.id, driveId), eq(campusDrives.universityId, universityId)));
-    else {
-      const code = await nextCode("D", 3, tx);
-      await tx.insert(campusDrives).values({ ...values, code, universityId, createdById: viewer.id });
-    }
-    await audit({ actorId: viewer.id, action: driveId ? "drive.update" : "drive.create", entity: "university", entityId: universityId, changes: { drive: { from: null, to: title } } }, tx);
-  });
-}
-
 // ── Reading ─────────────────────────────────────────────────────────────
 
-type Funnel = { candidates: number; screened: number; interviewed: number; offered: number; hired: number };
-const emptyFunnel = (): Funnel => ({ candidates: 0, screened: 0, interviewed: 0, offered: 0, hired: 0 });
-const REACHED: Record<keyof Omit<Funnel, "candidates">, ApplicationStage[]> = {
-  screened: ["SCREENING", "ASSIGNMENT", "INTERVIEW", "OFFER", "HIRED"],
-  interviewed: ["INTERVIEW", "OFFER", "HIRED"],
-  offered: ["OFFER", "HIRED"],
-  hired: ["HIRED"],
-};
-
-/** Per university (or drive): candidates, and how far their applications got. */
-async function funnels(by: "university" | "drive", ids: string[]) {
-  const out = new Map<string, Funnel>();
-  if (!ids.length) return out;
-  const col = by === "university" ? candidates.universityId : applications.driveId;
-  const rows = await db
-    .select({ key: col, candidateId: candidates.id, furthest: applications.furthestStage, stage: applications.stage })
-    .from(candidates)
-    .leftJoin(applications, eq(applications.candidateId, candidates.id))
-    .where(inArray(col, ids));
-  const seen = new Map<string, Map<string, ApplicationStage[]>>();
-  for (const r of rows) {
-    if (!r.key) continue;
-    const m = seen.get(r.key) ?? new Map<string, ApplicationStage[]>();
-    const list = m.get(r.candidateId) ?? [];
-    if (r.furthest) list.push(r.stage === "HIRED" ? "HIRED" : r.furthest);
-    m.set(r.candidateId, list);
-    seen.set(r.key, m);
-  }
-  for (const [key, m] of seen) {
-    const f = emptyFunnel();
-    for (const stages of m.values()) {
-      f.candidates++;
-      for (const k of Object.keys(REACHED) as (keyof typeof REACHED)[]) if (stages.some((s) => REACHED[k].includes(s))) f[k]++;
-    }
-    out.set(key, f);
-  }
-  return out;
-}
-
-export async function listUniversities(viewer: Viewer) {
+/** Every account with its relationship, its open cohorts and the plan their targets add up to. */
+export async function listUniversities(viewer: Viewer, cycle?: string | null) {
   if (!can(viewer, "universities.view")) return [];
-  const rows = await db.select().from(universities).orderBy(asc(universities.name));
+  const [rows, all] = await Promise.all([db.select().from(universities).orderBy(asc(universities.name)), listCohorts(viewer, { cycle })]);
   const f = await funnels("university", rows.map((r) => r.id));
-  const drives = rows.length
-    ? await db
-        .select({ universityId: campusDrives.universityId, n: sql<number>`count(*)::int`, next: sql<string | null>`min(${campusDrives.driveOn}) filter (where ${campusDrives.driveOn} >= ${todayIST()} and ${campusDrives.status} in ('PLANNED','CONFIRMED'))` })
-        .from(campusDrives)
-        .groupBy(campusDrives.universityId)
-    : [];
-  return rows.map((u) => ({ ...u, funnel: f.get(u.id) ?? emptyFunnel(), drives: drives.find((d) => d.universityId === u.id)?.n ?? 0, nextDrive: drives.find((d) => d.universityId === u.id)?.next ?? null }));
+  return rows.map((u) => {
+    const mine = all.filter((c) => c.universityId === u.id);
+    const open = mine.filter((c) => OPEN_COHORT.includes(c.stage));
+    const nextDrive = open.map((c) => c.driveOn).filter((d): d is string => !!d && d >= todayIST()).sort()[0] ?? null;
+    return { ...u, funnel: f.get(u.id) ?? emptyFunnel(), cohorts: mine, openCohorts: open.length, plan: planOf(mine), nextDrive };
+  });
 }
 
 export async function getUniversity(viewer: Viewer, id: string) {
   if (!can(viewer, "universities.view")) return null;
   const [u] = await db.select().from(universities).where(eq(universities.id, id)).limit(1);
   if (!u) return null;
-  const [contacts, notes, drives, people] = await Promise.all([
+  const [contacts, notes, list, people] = await Promise.all([
     db.select().from(universityContacts).where(eq(universityContacts.universityId, id)).orderBy(desc(universityContacts.isPrimary), asc(universityContacts.name)),
-    db.select().from(universityNotes).where(eq(universityNotes.universityId, id)).orderBy(desc(universityNotes.happenedOn), desc(universityNotes.createdAt)).limit(100),
-    db.select({ d: campusDrives, roleCode: roles.code, roleTitle: roles.title }).from(campusDrives).leftJoin(roles, eq(roles.id, campusDrives.roleId)).where(eq(campusDrives.universityId, id)).orderBy(desc(campusDrives.driveOn)),
+    db
+      .select({ n: universityNotes, cohortName: cohorts.name })
+      .from(universityNotes)
+      .leftJoin(cohorts, eq(cohorts.id, universityNotes.cohortId))
+      .where(eq(universityNotes.universityId, id))
+      .orderBy(desc(universityNotes.happenedOn), desc(universityNotes.createdAt))
+      .limit(100),
+    listCohorts(viewer, { universityId: id }),
     db
       .select({ id: candidates.id, code: candidates.code, name: candidates.fullName, gradYear: candidates.gradYear, erasedAt: candidates.erasedAt, stage: applications.stage, roleCode: roles.code })
       .from(candidates)
@@ -242,39 +187,39 @@ export async function getUniversity(viewer: Viewer, id: string) {
       .orderBy(desc(candidates.createdAt))
       .limit(200),
   ]);
-  const [uf, df] = await Promise.all([funnels("university", [id]), funnels("drive", drives.map((d) => d.d.id))]);
-  return { u, contacts, notes, drives: drives.map((d) => ({ ...d, funnel: df.get(d.d.id) ?? emptyFunnel() })), people, funnel: uf.get(id) ?? emptyFunnel() };
+  const uf = await funnels("university", [id]);
+  return { u, contacts, notes, cohorts: list, people, funnel: uf.get(id) ?? emptyFunnel(), plan: planOf(list) };
 }
 
 export async function universityPicker() {
   return db.select({ id: universities.id, name: universities.name, city: universities.city }).from(universities).orderBy(asc(universities.name));
 }
 
-export async function drivePicker(universityId?: string | null) {
-  return db
-    .select({ id: campusDrives.id, code: campusDrives.code, title: campusDrives.title, universityId: campusDrives.universityId, roleId: campusDrives.roleId })
-    .from(campusDrives)
-    .where(and(universityId ? eq(campusDrives.universityId, universityId) : undefined, inArray(campusDrives.status, ["PLANNED", "CONFIRMED", "DONE"])))
-    .orderBy(desc(campusDrives.driveOn));
-}
-
-/** Drives coming up, and university next steps that are due. For Today. */
+/** Drives coming up, and account and cohort next steps that are due. For Today. */
 export async function campusAgenda(viewer: Viewer, withinDays = 14) {
   if (!can(viewer, "universities.view")) return { drives: [], followUps: [] };
   const today = todayIST();
   const until = new Date(Date.now() + withinDays * 86_400_000).toISOString().slice(0, 10);
-  const [drives, followUps] = await Promise.all([
+  const [drives, accounts, opps] = await Promise.all([
     db
-      .select({ d: campusDrives, uniName: universities.name })
-      .from(campusDrives)
-      .innerJoin(universities, eq(universities.id, campusDrives.universityId))
-      .where(and(inArray(campusDrives.status, ["PLANNED", "CONFIRMED"]), sql`${campusDrives.driveOn} between ${today} and ${until}`))
-      .orderBy(campusDrives.driveOn),
+      .select({ c: cohorts, uniName: universities.name })
+      .from(cohorts)
+      .innerJoin(universities, eq(universities.id, cohorts.universityId))
+      .where(and(inArray(cohorts.stage, ["COMMITTED", "DRIVE"]), sql`${cohorts.driveOn} between ${today} and ${until}`))
+      .orderBy(cohorts.driveOn),
     db
       .select()
       .from(universities)
-      .where(and(sql`${universities.nextStepOn} <= ${until}`, sql`${universities.stage} <> 'PAUSED'`))
-      .orderBy(universities.nextStepOn),
+      .where(and(sql`${universities.nextStepOn} <= ${until}`, sql`${universities.stage} <> 'PAUSED'`)),
+    db
+      .select({ c: cohorts, uniName: universities.name })
+      .from(cohorts)
+      .innerJoin(universities, eq(universities.id, cohorts.universityId))
+      .where(and(sql`${cohorts.nextStepOn} <= ${until}`, inArray(cohorts.stage, OPEN_COHORT))),
   ]);
+  const followUps = [
+    ...accounts.map((u) => ({ key: u.id, href: `/universities/${u.id}`, title: u.name, step: u.nextStep, on: u.nextStepOn! })),
+    ...opps.map(({ c, uniName }) => ({ key: c.id, href: `/cohorts/${c.id}`, title: `${c.name} · ${uniName}`, step: c.nextStep, on: c.nextStepOn! })),
+  ].sort((a, b) => a.on.localeCompare(b.on));
   return { drives, followUps };
 }

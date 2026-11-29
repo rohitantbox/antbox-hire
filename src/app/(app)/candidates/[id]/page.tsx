@@ -17,7 +17,8 @@ import { getCandidate } from "@/server/candidates";
 import { listActivePeople, namesOf } from "@/server/people";
 import { rolePicker } from "@/server/roles";
 import { visibleRoleIds } from "@/server/scope";
-import { drivePicker, universityPicker } from "@/server/universities";
+import { universityPicker } from "@/server/universities";
+import { cohortPicker } from "@/server/cohorts";
 import { addToRoleAction, eraseCandidateAction, updateCandidateAction } from "../actions";
 import { CandidateFields } from "../candidate-fields";
 
@@ -33,7 +34,7 @@ export default async function CandidatePage({ params }: PageProps<"/candidates/[
   const { c, universityName } = row;
   const editor = can(user, "candidates.edit") && !c.erasedAt;
   const ids = await visibleRoleIds(user);
-  const [apps, roles_, unis, drives, people, names] = await Promise.all([
+  const [apps, roles_, unis, cohortList, people, names] = await Promise.all([
     db
       .select({ a: applications, roleCode: roles.code, roleTitle: roles.title })
       .from(applications)
@@ -42,7 +43,7 @@ export default async function CandidatePage({ params }: PageProps<"/candidates/[
       .orderBy(desc(applications.createdAt)),
     can(user, "pipeline.edit") ? rolePicker(user) : Promise.resolve([]),
     editor ? universityPicker() : Promise.resolve([]),
-    editor ? drivePicker() : Promise.resolve([]),
+    editor ? cohortPicker() : Promise.resolve([]),
     editor ? listActivePeople() : Promise.resolve([]),
     namesOf([c.ownerId, c.referrerId, c.createdById]),
   ]);
@@ -84,7 +85,7 @@ export default async function CandidatePage({ params }: PageProps<"/candidates/[
           <>
             {editor ? (
               <DialogForm label="Edit" title={`Edit ${c.code}`} action={updateCandidateAction.bind(null, c.id)} submitLabel="Save">
-                <CandidateFields c={c} universities={unis} drives={drives} people={people} />
+                <CandidateFields c={c} universities={unis} cohorts={cohortList} people={people} />
               </DialogForm>
             ) : null}
             {can(user, "pipeline.edit") && !c.erasedAt && roles_.length ? (

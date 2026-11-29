@@ -1,13 +1,13 @@
 import { Field } from "@/components/field";
 import { Checkbox, OptionSelect, PersonSelect } from "@/components/hire";
 import { Input, Textarea } from "@/components/ui";
-import { CONTACT_ROLES, DRIVE_MODES, DRIVE_STATUSES, NOTE_KINDS, UNIVERSITY_STAGES } from "@/lib/values";
+import { COHORT_LOST_REASONS, COHORT_PROBABILITY, COHORT_STAGES, CONTACT_ROLES, DRIVE_MODES, NOTE_KINDS, UNIVERSITY_STAGES } from "@/lib/values";
 import { todayIST } from "@/lib/dates";
-import type { campusDrives, universities, universityContacts } from "@/db/schema";
+import type { cohorts, universities, universityContacts } from "@/db/schema";
 
 type Uni = typeof universities.$inferSelect;
 type Contact = typeof universityContacts.$inferSelect;
-type Drive = typeof campusDrives.$inferSelect;
+type Cohort = typeof cohorts.$inferSelect;
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 export function UniversityFields({ u, people }: { u?: Uni; people: { id: string; name: string }[] }) {
@@ -90,7 +90,7 @@ export function ContactFields({ c }: { c?: Contact }) {
   );
 }
 
-export function NoteFields({ contacts }: { contacts: Contact[] }) {
+export function NoteFields({ contacts, cohorts: opps = [], cohortId }: { contacts: Contact[]; cohorts?: { id: string; name: string }[]; cohortId?: string }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field name="kind" label="What">
@@ -99,8 +99,11 @@ export function NoteFields({ contacts }: { contacts: Contact[] }) {
       <Field name="happenedOn" label="When">
         <Input id="happenedOn" name="happenedOn" type="date" defaultValue={todayIST()} />
       </Field>
-      <Field name="contactId" label="With" className="sm:col-span-2">
+      <Field name="contactId" label="With">
         <OptionSelect name="contactId" options={contacts.map((c) => ({ value: c.id, label: c.name }))} placeholder="Nobody in particular" />
+      </Field>
+      <Field name="cohortId" label="About" hint="The next step goes on the cohort, or on the account">
+        <OptionSelect name="cohortId" options={opps.map((c) => ({ value: c.id, label: c.name }))} value={cohortId} placeholder="The account in general" />
       </Field>
       <Field name="body" label="What was said or agreed" className="sm:col-span-2">
         <Textarea id="body" name="body" rows={4} />
@@ -115,35 +118,67 @@ export function NoteFields({ contacts }: { contacts: Contact[] }) {
   );
 }
 
-export function DriveFields({ d, roles }: { d?: Drive; roles: { id: string; code: string; title: string }[] }) {
+/** Every field of a cohort (the opportunity on an account). */
+export function CohortFields({ c, roles, tracks, people, cycles }: { c?: Cohort; roles: { id: string; code: string; title: string }[]; tracks: { id: string; name: string }[]; people: { id: string; name: string }[]; cycles: string[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field name="title" label="Drive" className="sm:col-span-2">
-        <Input id="title" name="title" defaultValue={s(d?.title)} placeholder="SDE intake, Jan 2027" />
+      <Field name="name" label="Cohort" className="sm:col-span-2">
+        <Input id="name" name="name" defaultValue={s(c?.name)} placeholder="SDE, Jan 2027" />
       </Field>
-      <Field name="roleId" label="For role">
-        <OptionSelect name="roleId" options={roles.map((r) => ({ value: r.id, label: `${r.code} · ${r.title}` }))} value={d?.roleId} placeholder="Not tied to one role" />
+      <Field name="cycle" label="Hiring cycle" hint="Targets are totalled per cycle">
+        <Input id="cycle" name="cycle" defaultValue={s(c?.cycle) || cycles[0] || ""} list="cycles" placeholder="2027 placements" />
+        <datalist id="cycles">
+          {cycles.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
       </Field>
-      <Field name="driveOn" label="On">
-        <Input id="driveOn" name="driveOn" type="date" defaultValue={s(d?.driveOn)} />
+      <Field name="target" label="Target hires">
+        <Input id="target" name="target" inputMode="numeric" defaultValue={s(c?.target)} />
       </Field>
-      <Field name="mode" label="Mode">
-        <OptionSelect name="mode" options={DRIVE_MODES} value={d?.mode ?? "ON_CAMPUS"} />
+      <Field name="stage" label="Stage">
+        <OptionSelect name="stage" options={Object.fromEntries(Object.entries(COHORT_STAGES).filter(([k]) => k !== "LOST" || c?.stage === "LOST"))} value={c?.stage ?? "IDENTIFIED"} />
       </Field>
-      <Field name="status" label="Status">
-        <OptionSelect name="status" options={DRIVE_STATUSES} value={d?.status ?? "PLANNED"} />
+      <Field name="probability" label="Probability %" hint={`Follows the stage (${c ? COHORT_PROBABILITY[c.stage] : 10}%) unless you change it`}>
+        <Input id="probability" name="probability" inputMode="numeric" defaultValue={s(c?.probability)} placeholder="From the stage" />
       </Field>
-      <Field name="target" label="Hoping to hire">
-        <Input id="target" name="target" inputMode="numeric" defaultValue={s(d?.target)} />
+      <Field name="trackId" label="Track">
+        <OptionSelect name="trackId" options={tracks.map((t) => ({ value: t.id, label: t.name }))} value={c?.trackId} placeholder="Any" />
+      </Field>
+      <Field name="roleId" label="Fills role" hint="Its target can set the role's headcount">
+        <OptionSelect name="roleId" options={roles.map((r) => ({ value: r.id, label: `${r.code} · ${r.title}` }))} value={c?.roleId} placeholder="Not linked yet" />
+      </Field>
+      <Field name="mode" label="How it runs">
+        <OptionSelect name="mode" options={DRIVE_MODES} value={c?.mode ?? "ON_CAMPUS"} />
+      </Field>
+      <Field name="ownerId" label="Owner">
+        <OptionSelect name="ownerId" options={people.map((p) => ({ value: p.id, label: p.name }))} value={c?.ownerId} placeholder="Me" />
+      </Field>
+      <Field name="driveOn" label="Drive on">
+        <Input id="driveOn" name="driveOn" type="date" defaultValue={s(c?.driveOn)} />
+      </Field>
+      <Field name="joinBy" label="Hires join by">
+        <Input id="joinBy" name="joinBy" type="date" defaultValue={s(c?.joinBy)} />
       </Field>
       <Field name="registered" label="Registered">
-        <Input id="registered" name="registered" inputMode="numeric" defaultValue={s(d?.registered)} />
+        <Input id="registered" name="registered" inputMode="numeric" defaultValue={s(c?.registered)} />
       </Field>
       <Field name="appeared" label="Took the test or attended">
-        <Input id="appeared" name="appeared" inputMode="numeric" defaultValue={s(d?.appeared)} />
+        <Input id="appeared" name="appeared" inputMode="numeric" defaultValue={s(c?.appeared)} />
       </Field>
+      <Field name="nextStep" label="Next step">
+        <Input id="nextStep" name="nextStep" defaultValue={s(c?.nextStep)} />
+      </Field>
+      <Field name="nextStepOn" label="By">
+        <Input id="nextStepOn" name="nextStepOn" type="date" defaultValue={s(c?.nextStepOn)} />
+      </Field>
+      {c?.stage === "LOST" ? (
+        <Field name="lostReason" label="Why it was lost">
+          <OptionSelect name="lostReason" options={COHORT_LOST_REASONS} value={c.lostReason} />
+        </Field>
+      ) : null}
       <Field name="notes" label="Notes" className="sm:col-span-2">
-        <Textarea id="notes" name="notes" defaultValue={s(d?.notes)} rows={2} />
+        <Textarea id="notes" name="notes" defaultValue={s(c?.notes)} rows={2} />
       </Field>
     </div>
   );
