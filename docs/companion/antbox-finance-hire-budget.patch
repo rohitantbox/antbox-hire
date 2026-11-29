@@ -1,0 +1,68 @@
+From 0bcf35d0372785c9331888aa7ae148c7b1d8b158 Mon Sep 17 00:00:00 2001
+From: Rohit <rohit@theantbox.com>
+Date: Sun, 29 Nov 2026 23:00:09 +0000
+Subject: [PATCH] hire_budget_v: the budget scenario's hiring lines for AntBox
+ Hire
+
+Role, headcount, monthly cost per head (rupees) and months. Granted to hire_app only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JZcZbmfm6noi3tL91jC4Jz
+---
+ drizzle/0013_hire_budget_view.sql | 23 +++++++++++++++++++++++
+ drizzle/meta/_journal.json        |  9 ++++++++-
+ 2 files changed, 31 insertions(+), 1 deletion(-)
+ create mode 100644 drizzle/0013_hire_budget_view.sql
+
+diff --git a/drizzle/0013_hire_budget_view.sql b/drizzle/0013_hire_budget_view.sql
+new file mode 100644
+index 0000000..4ba36c0
+--- /dev/null
++++ b/drizzle/0013_hire_budget_view.sql
+@@ -0,0 +1,23 @@
++-- What AntBox Hire reads from Finance: the hiring lines of the scenario marked as the budget, so a role can be tied
++-- to a line and an offer above it asks for approval. Role, headcount, monthly cost per head and when. Nothing else
++-- from the books. Money is converted from paise to whole rupees. hire_app gets SELECT on this view alone.
++CREATE VIEW "finance"."hire_budget_v" AS
++SELECT
++  h->>'id' AS "line_id",
++  coalesce(nullif(trim(h->>'role'), ''), 'New hire') AS "role",
++  (h->>'count')::int AS "headcount",
++  round((h->>'monthlyCost')::numeric / 100)::int AS "monthly_cost",
++  h->>'start' AS "start_month",
++  nullif(h->>'end', '') AS "end_month",
++  s."name" AS "scenario_name"
++FROM "finance"."scenarios" s
++CROSS JOIN LATERAL jsonb_array_elements(coalesce(s."data"->'hires', '[]'::jsonb)) AS h
++WHERE s."is_budget" AND coalesce((h->>'enabled')::boolean, true);
++--> statement-breakpoint
++DO $$
++BEGIN
++  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hire_app') THEN
++    GRANT USAGE ON SCHEMA finance TO hire_app;
++    GRANT SELECT ON "finance"."hire_budget_v" TO hire_app;
++  END IF;
++END $$;
+diff --git a/drizzle/meta/_journal.json b/drizzle/meta/_journal.json
+index 5428716..e1d97f5 100644
+--- a/drizzle/meta/_journal.json
++++ b/drizzle/meta/_journal.json
+@@ -92,6 +92,13 @@
+       "when": 1794925270288,
+       "tag": "0012_schedules_assets_metrics",
+       "breakpoints": true
++    },
++    {
++      "idx": 13,
++      "version": "7",
++      "when": 1795011670288,
++      "tag": "0013_hire_budget_view",
++      "breakpoints": true
+     }
+   ]
+-}
+\ No newline at end of file
++}
+-- 
+2.43.0
+

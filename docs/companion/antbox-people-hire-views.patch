@@ -1,0 +1,221 @@
+From 608dc7b380f2ac5de83e4312ed42b96ca1ab19bf Mon Sep 17 00:00:00 2001
+From: Rohit <rohit@theantbox.com>
+Date: Sun, 29 Nov 2026 23:00:09 +0000
+Subject: [PATCH] Views and permission keys for AntBox Hire
+
+- hire_people_v, hire_access_v, hire_referrals_v, hire_referral_files_v (migration 0031), granted to hire_app only
+- hire.* permission keys, grouped under Hire on the grant screens and never part of a base role
+- The internal API names the calling app (x-caller-app: hire) in the audit log
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JZcZbmfm6noi3tL91jC4Jz
+---
+ drizzle/0031_hire_views.sql                   | 70 +++++++++++++++++++
+ drizzle/meta/_journal.json                    |  9 ++-
+ .../(app)/settings/access/roles-editor.tsx    |  6 +-
+ src/lib/permissions.ts                        | 15 +++-
+ src/server/internal-auth.ts                   | 11 +--
+ 5 files changed, 101 insertions(+), 10 deletions(-)
+ create mode 100644 drizzle/0031_hire_views.sql
+
+diff --git a/drizzle/0031_hire_views.sql b/drizzle/0031_hire_views.sql
+new file mode 100644
+index 0000000..8126c95
+--- /dev/null
++++ b/drizzle/0031_hire_views.sql
+@@ -0,0 +1,70 @@
++-- Views AntBox Hire reads. Hire sees People only through these, as its role hire_app: who someone is (for pickers,
++-- sign-in and the duplicate check), who holds hire.* permissions, and referrals with their CVs. No pay, no IDs,
++-- no documents. Views run with their owner's rights, so hire_app needs no access to the tables underneath.
++CREATE VIEW "hire_people_v" AS
++SELECT
++  e."id",
++  e."employee_code",
++  e."full_name",
++  nullif(e."preferred_name", '') AS "preferred_name",
++  e."work_email",
++  e."personal_email",
++  e."mobile",
++  e."type"::text AS "type",
++  e."status"::text AS "status",
++  e."designation",
++  d."name" AS "department",
++  e."manager_id",
++  e."joining_date",
++  e."last_working_day",
++  e."rehire_eligible",
++  coalesce(e."photo_url", e."google_photo_url") AS "photo_url"
++FROM "employees" e
++LEFT JOIN "departments" d ON d."id" = e."department_id";
++--> statement-breakpoint
++-- hire.* permissions: granted to a person directly, or through an access role they hold.
++CREATE VIEW "hire_access_v" AS
++SELECT g."employee_id", g."permission"
++FROM "permission_grants" g
++WHERE g."permission" LIKE 'hire.%'
++UNION
++SELECT ear."employee_id", p.value AS "permission"
++FROM "employee_access_roles" ear
++JOIN "access_roles" r ON r."id" = ear."role_id"
++CROSS JOIN LATERAL jsonb_array_elements_text(r."permissions") AS p(value)
++WHERE p.value LIKE 'hire.%';
++--> statement-breakpoint
++-- The same referral columns Trail had. trail_opening_id holds the id of the Hire role it was referred for.
++CREATE VIEW "hire_referrals_v" AS
++SELECT
++  r."id" AS "referral_id",
++  r."referrer_id",
++  e."employee_code" AS "referrer_employee_code",
++  o."trail_opening_id",
++  r."full_name" AS "candidate_name",
++  r."email" AS "candidate_email",
++  r."mobile" AS "candidate_mobile",
++  r."linkedin_url" AS "candidate_linkedin_url",
++  r."current_role" AS "candidate_current_role",
++  r."how_they_know",
++  r."note",
++  (SELECT f."id" FROM "files" f WHERE f."referral_id" = r."id" AND f."scope" = 'referral' ORDER BY f."created_at" DESC LIMIT 1) AS "cv_file_id",
++  r."consent_confirmed_at",
++  r."status",
++  r."created_at"
++FROM "referrals" r
++JOIN "employees" e ON e."id" = r."referrer_id"
++LEFT JOIN "referral_openings" o ON o."id" = r."opening_id";
++--> statement-breakpoint
++CREATE VIEW "hire_referral_files_v" AS
++SELECT f."id", f."referral_id", f."name", f."mime", f."size", f."data", f."created_at"
++FROM "files" f
++WHERE f."scope" = 'referral' AND f."referral_id" IS NOT NULL;
++--> statement-breakpoint
++DO $$
++BEGIN
++  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hire_app') THEN
++    GRANT USAGE ON SCHEMA public TO hire_app;
++    GRANT SELECT ON "hire_people_v", "hire_access_v", "hire_referrals_v", "hire_referral_files_v" TO hire_app;
++  END IF;
++END $$;
+diff --git a/drizzle/meta/_journal.json b/drizzle/meta/_journal.json
+index 364b2f6..339fa8e 100644
+--- a/drizzle/meta/_journal.json
++++ b/drizzle/meta/_journal.json
+@@ -218,6 +218,13 @@
+       "when": 1794475971759,
+       "tag": "0030_claude_connector",
+       "breakpoints": true
++    },
++    {
++      "idx": 31,
++      "version": "7",
++      "when": 1794562371759,
++      "tag": "0031_hire_views",
++      "breakpoints": true
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/src/app/(app)/settings/access/roles-editor.tsx b/src/app/(app)/settings/access/roles-editor.tsx
+index 1d7ccc6..bc70e26 100644
+--- a/src/app/(app)/settings/access/roles-editor.tsx
++++ b/src/app/(app)/settings/access/roles-editor.tsx
+@@ -2,7 +2,7 @@
+ 
+ import { useState, useTransition } from "react";
+ import { Plus, Trash2 } from "lucide-react";
+-import { isTrailPermission, type Permission } from "@/lib/permissions";
++import { PERMISSION_GROUPS, type Permission } from "@/lib/permissions";
+ import { Avatar, Badge, Button, buttonClass, Input } from "@/components/ui";
+ import { useFormAction } from "@/components/use-form-action";
+ import { deleteAccessRoleAction, saveAccessRoleAction, type ActionState } from "../actions";
+@@ -103,10 +103,10 @@ function RoleForm({ role, permissions, grantable, onDone }: { role: RoleView | n
+       <Input name="description" defaultValue={role?.description ?? ""} placeholder="What they do (optional)" aria-label="Description" maxLength={200} />
+       <fieldset>
+         <legend className="mb-1.5 text-[12px] font-medium text-ink-2">What this role can do</legend>
+-        {[grantable.filter((p) => !isTrailPermission(p)), grantable.filter(isTrailPermission)].map((list, i) =>
++        {PERMISSION_GROUPS.map((g) => ({ label: g.label, list: grantable.filter((p) => g.permissions.includes(p)) })).map(({ label, list }, i) =>
+           list.length ? (
+             <div key={i} className="grid gap-1.5">
+-              {i ? <p className="mt-2 text-[12px] font-medium text-ink-2">Trail</p> : null}
++              {label ? <p className="mt-2 text-[12px] font-medium text-ink-2">{label}</p> : null}
+               {list.map((p) => (
+                 <label key={p} className="flex items-start gap-2 text-[12.5px]">
+                   <input type="checkbox" name="permissions" value={p} defaultChecked={role?.permissions.includes(p)} className="mt-0.5 h-4 w-4 accent-brand" />
+diff --git a/src/lib/permissions.ts b/src/lib/permissions.ts
+index 1f1c5f4..03d9879 100644
+--- a/src/lib/permissions.ts
++++ b/src/lib/permissions.ts
+@@ -30,6 +30,12 @@ export const PERMISSIONS = {
+   "trail.hiring_manager": "Trail: hiring manager",
+   "trail.interviewer": "Trail: interviewer",
+   "trail.finance_view": "Trail: see finance figures",
++  // Hire's keys (AntBox Hire: interns and internal hiring). Stored here so admins grant them here; Hire acts on them.
++  "hire.admin": "Hire: admin (settings, approve offers, override rules)",
++  "hire.recruiter": "Hire: recruiter (roles, candidates, offers, referrals)",
++  "hire.campus": "Hire: university relations",
++  "hire.hiring_manager": "Hire: hiring manager (own roles)",
++  "hire.interviewer": "Hire: interviewer",
+ } as const;
+ 
+ export type Permission = keyof typeof PERMISSIONS;
+@@ -37,11 +43,16 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+ 
+ /** Permissions used by Trail, not by People. Never part of a base role: each one is granted to a person on purpose. */
+ export const isTrailPermission = (p: string) => p.startsWith("trail.");
++/** Permissions used by Hire, not by People. Same rule as Trail's. */
++export const isHirePermission = (p: string) => p.startsWith("hire.");
++/** Any other app's permission: People stores it and never acts on it. */
++export const isAppPermission = (p: string) => isTrailPermission(p) || isHirePermission(p);
+ 
+ /** The grant screens list People's permissions, then Trail's under their own heading. */
+ export const PERMISSION_GROUPS: { label: string | null; note?: string; permissions: Permission[] }[] = [
+-  { label: null, permissions: ALL_PERMISSIONS.filter((p) => !isTrailPermission(p)) },
++  { label: null, permissions: ALL_PERMISSIONS.filter((p) => !isAppPermission(p)) },
+   { label: "Trail", note: "Used by Trail. People only keeps them.", permissions: ALL_PERMISSIONS.filter(isTrailPermission) },
++  { label: "Hire", note: "Used by AntBox Hire. People only keeps them.", permissions: ALL_PERMISSIONS.filter(isHirePermission) },
+ ];
+ 
+ export const ROLE_LABELS: Record<Role, string> = {
+@@ -54,7 +65,7 @@ export const ROLE_LABELS: Record<Role, string> = {
+ /** What each role can do company-wide. Managers additionally get team-scoped access through the reporting line. */
+ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+   // approvals.override is deliberately not a role permission: it's granted to one named person.
+-  ADMIN: ALL_PERMISSIONS.filter((p) => p !== "approvals.override" && !isTrailPermission(p)),
++  ADMIN: ALL_PERMISSIONS.filter((p) => p !== "approvals.override" && !isAppPermission(p)),
+   HR: [
+     "people.view_all",
+     "people.manage",
+diff --git a/src/server/internal-auth.ts b/src/server/internal-auth.ts
+index bb69ffa..6221c95 100644
+--- a/src/server/internal-auth.ts
++++ b/src/server/internal-auth.ts
+@@ -5,11 +5,11 @@ import { db } from "@/db";
+ import { internalRequests } from "@/db/schema";
+ 
+ /**
+- * Calls from other AntBox apps (Trail) to /api/internal/*. Server to server only:
++ * Calls from other AntBox apps (Trail, Hire) to /api/internal/*. Server to server only:
+  * a shared secret in `Authorization: Bearer …`, and nothing a browser would send.
+  * INTERNAL_API_SECRET may hold two comma-separated secrets while one is being rotated.
+  */
+-export type InternalCaller = { app: "Trail"; user: string | null; label: string };
++export type InternalCaller = { app: "Trail" | "Hire"; user: string | null; label: string };
+ 
+ const MIN_SECRET_LENGTH = 32;
+ 
+@@ -39,8 +39,11 @@ export function internalCaller(req: Request): InternalCaller | Response {
+   const auth = req.headers.get("authorization") ?? "";
+   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+   if (!token || !matches(token)) return Response.json({ error: "Unauthorized." }, { status: 401 });
+-  const user = (req.headers.get("x-trail-user") ?? "").trim().slice(0, 120) || null;
+-  return { app: "Trail", user, label: user ? `Trail · ${user}` : "Trail" };
++  // Trail and Hire share the secret; Hire says who it is so the audit log names the right app.
++  const app = req.headers.get("x-caller-app") === "hire" ? "Hire" : "Trail";
++  const raw = (req.headers.get("x-trail-user") ?? "").trim().slice(0, 120);
++  const user = raw.replace(/^Hire · /, "") || null;
++  return { app, user, label: user ? `${app} · ${user}` : app };
+ }
+ 
+ /** The JSON body, or a 400 Response. */
+-- 
+2.43.0
+

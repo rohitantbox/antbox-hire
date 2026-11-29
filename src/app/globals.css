@@ -1,0 +1,483 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Neutral greys with AntBox purple as the one accent. Poppins for headings, names and
+ * big numbers; Geist for everything else. Rounded, soft, no glass.
+ */
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #ececee;
+  --ink: #18181b;
+  --ink-2: #52525b;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
+  --brand: #8b3fd9;
+  --brand-strong: #6b2fb3;
+  --brand-soft: #f4eefd;
+  --brand-ring: rgb(139 63 217 / 0.25);
+  --on-brand: #ffffff;
+  --strong: #18181b;
+  --on-strong: #ffffff;
+  --ok: #146c43;
+  --ok-dot: #22a06b;
+  --ok-soft: #e7f6ee;
+  --warn: #8a5200;
+  --warn-dot: #e5a00d;
+  --warn-soft: #fdf3dc;
+  --bad: #b42318;
+  --bad-dot: #e5484d;
+  --bad-soft: #fdecec;
+  --info-dot: #8b3fd9;
+  --shadow-sm: 0 1px 2px rgb(24 24 27 / 0.04), 0 2px 6px -2px rgb(24 24 27 / 0.05);
+  --shadow-md: 0 1px 2px rgb(24 24 27 / 0.05), 0 4px 10px -4px rgb(24 24 27 / 0.07), 0 16px 36px -18px rgb(24 24 27 / 0.2);
+  --shadow-lg: 0 24px 60px -16px rgb(24 24 27 / 0.28), 0 4px 12px rgb(24 24 27 / 0.06);
+  --ambient-1: rgb(160 100 240 / 0.20);
+  --ambient-2: rgb(255 150 100 / 0.14);
+  --ambient-3: rgb(110 150 255 / 0.11);
+}
+
+[data-theme="dark"] {
+  --bg: #0f0f11;
+  --surface: #17171a;
+  --surface-2: #1f1f23;
+  --surface-3: #2a2a2f;
+  --ink: #f4f4f5;
+  --ink-2: #c4c4cc;
+  --muted: #9a9aa3;
+  --line: #27272b;
+  --line-strong: #36363c;
+  --brand: #a970f0;
+  --brand-strong: #c39cf7;
+  --brand-soft: #261c33;
+  --brand-ring: rgb(169 112 240 / 0.35);
+  --on-brand: #ffffff;
+  --strong: #f4f4f5;
+  --on-strong: #18181b;
+  --ok: #4cc38a;
+  --ok-dot: #3dd68c;
+  --ok-soft: #13261d;
+  --warn: #f0b04a;
+  --warn-dot: #f5b83d;
+  --warn-soft: #2b2110;
+  --bad: #ff7a72;
+  --bad-dot: #ff6369;
+  --bad-soft: #2e1515;
+  --info-dot: #a970f0;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -18px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 24px 60px -16px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --ambient-1: rgb(169 112 240 / 0.16);
+  --ambient-2: rgb(255 120 70 / 0.07);
+  --ambient-3: rgb(90 120 255 / 0.08);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-strong: var(--strong);
+  --color-on-strong: var(--on-strong);
+  --color-ok: var(--ok);
+  --color-ok-dot: var(--ok-dot);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-dot: var(--warn-dot);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-dot: var(--bad-dot);
+  --color-bad-soft: var(--bad-soft);
+  --color-info-dot: var(--info-dot);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-poppins), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  /* Transparent so the ambient colour field (body::before) shows through; html paints --bg. */
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* A soft field of AntBox colour behind everything; cards stay solid on top of it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 600px at 8% -10%, var(--ambient-1), transparent 60%),
+    radial-gradient(800px 600px at 105% 110%, var(--ambient-2), transparent 60%),
+    radial-gradient(700px 500px at 70% 20%, var(--ambient-3), transparent 65%);
+}
+
+/* Cards that are links lift a little on hover. */
+@utility lift {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--line-strong);
+  }
+}
+
+/* Underlined tab rows scroll sideways on narrow screens without showing a scrollbar. The 1px of
+   padding keeps the active underline inside the row, so Windows doesn't add up/down arrows. */
+@utility tab-row {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 1px;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Headings are Poppins everywhere; big numbers opt in with `font-display`. */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Raised surfaces for menus, dialogs and floating bars (the old glass, made solid). */
+@utility glass {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+@utility glass-strong {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+@utility glass-bar {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* The wordmark is black; flip it for dark mode while keeping the purple antenna purple. */
+[data-theme="dark"] .logo-adaptive {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+::selection {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-in { animation: fade-in 160ms ease-out both; }
+/* Children rise in one after another (Home sections). */
+.stagger > * { animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stagger > :nth-child(2) { animation-delay: 50ms; }
+.stagger > :nth-child(3) { animation-delay: 100ms; }
+.stagger > :nth-child(4) { animation-delay: 150ms; }
+.stagger > :nth-child(5) { animation-delay: 200ms; }
+.stagger > :nth-child(6) { animation-delay: 250ms; }
+.stagger > :nth-child(n + 7) { animation-delay: 300ms; }
+.animate-pop-in { animation: pop-in 140ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── Org chart: classic top-down tree with connector lines ─────────────── */
+.org-tree ul {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  padding-top: 20px;
+}
+.org-tree li {
+  list-style: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 6px 0;
+}
+.org-tree li::before,
+.org-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 20px;
+  border-top: 1px solid var(--color-line-strong);
+}
+.org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1px solid var(--color-line-strong);
+}
+.org-tree li:only-child::before,
+.org-tree li:only-child::after {
+  display: none;
+}
+.org-tree li:only-child {
+  padding-top: 0;
+}
+.org-tree li:first-child::before,
+.org-tree li:last-child::after {
+  border: 0 none;
+}
+.org-tree li:last-child::before {
+  border-right: 1px solid var(--color-line-strong);
+  border-radius: 0 8px 0 0;
+}
+.org-tree li:first-child::after {
+  border-radius: 8px 0 0 0;
+}
+.org-tree ul ul::before,
+.org-tree .org-grid::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 20px;
+  border-left: 1px solid var(--color-line-strong);
+}
+.org-tree > ul {
+  padding-top: 0;
+}
+/* Big teams: a wrapped grid under the manager instead of one very wide row. */
+.org-tree .org-grid {
+  position: relative;
+  padding-top: 20px;
+}
+
+/* Org chart canvas: a faint dot grid, so dragging around feels like moving over a surface. */
+.org-canvas {
+  background-color: var(--color-surface-2);
+  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* Native controls (select menus, scrollbars, date pickers) follow the theme. Windows draws <option>
+   lists itself, so without this a dark page gets a white menu with the page's light text on it. */
+:root {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+select option,
+select optgroup {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+/* ── Org chart: classic top-down tree with connector lines ─────────────── */
+.org-tree ul {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  padding-top: 20px;
+}
+.org-tree li {
+  list-style: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 6px 0;
+}
+.org-tree li::before,
+.org-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 20px;
+  border-top: 1px solid var(--color-line-strong);
+}
+.org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1px solid var(--color-line-strong);
+}
+.org-tree li:only-child::before,
+.org-tree li:only-child::after {
+  display: none;
+}
+.org-tree li:only-child {
+  padding-top: 0;
+}
+.org-tree li:first-child::before,
+.org-tree li:last-child::after {
+  border: 0 none;
+}
+.org-tree li:last-child::before {
+  border-right: 1px solid var(--color-line-strong);
+  border-radius: 0 8px 0 0;
+}
+.org-tree li:first-child::after {
+  border-radius: 8px 0 0 0;
+}
+.org-tree ul ul::before,
+.org-tree .org-grid::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 20px;
+  border-left: 1px solid var(--color-line-strong);
+}
+.org-tree > ul {
+  padding-top: 0;
+}
+/* Big teams: a wrapped grid under the manager instead of one very wide row. */
+.org-tree .org-grid {
+  position: relative;
+  padding-top: 20px;
+}
+
+/* Org chart canvas: a faint dot grid, so dragging around feels like moving over a surface. */
+.org-canvas {
+  background-color: var(--color-surface-2);
+  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* Unfilled demand in delta bars. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--bad-dot) 0 4px, transparent 4px 8px);
+  opacity: 0.55;
+}
+
+/* Org chart: a top-down tree with elbow connectors drawn from the list structure. */
+.org-tree,
+.org-tree ul {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.org-tree ul {
+  position: relative;
+  padding-top: 22px;
+}
+.org-tree li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 8px 0;
+}
+.org-tree > li {
+  padding-top: 0;
+}
+.org-tree li::before,
+.org-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 22px;
+  border-top: 2px solid var(--color-line-strong);
+}
+.org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid var(--color-line-strong);
+}
+.org-tree > li::before,
+.org-tree > li::after,
+.org-tree li:only-child::before {
+  display: none;
+}
+.org-tree li:only-child::after {
+  border-top: 0;
+}
+.org-tree li:first-child::before,
+.org-tree li:last-child::after {
+  border: 0 none;
+}
+.org-tree li:last-child::before {
+  border-right: 2px solid var(--color-line-strong);
+  border-radius: 0 8px 0 0;
+}
+.org-tree li:first-child::after {
+  border-radius: 8px 0 0 0;
+}
+.org-tree li:only-child::after {
+  border-radius: 0;
+}
+.org-tree ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 22px;
+  border-left: 2px solid var(--color-line-strong);
+}
+.org-tree ul > li:only-child::after {
+  border-left: 2px solid var(--color-line-strong);
+  border-top: 0;
+}

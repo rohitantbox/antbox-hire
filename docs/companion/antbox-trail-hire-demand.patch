@@ -1,0 +1,72 @@
+From cb160b14edab4cb67ce4cc000eb2da2ca768f24e Mon Sep 17 00:00:00 2001
+From: Rohit <rohit@theantbox.com>
+Date: Sun, 29 Nov 2026 23:00:09 +0000
+Subject: [PATCH] hire_demand_v: open client requests for AntBox Hire
+
+Request code, client, function, how many are still needed and by when. Granted to hire_app only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JZcZbmfm6noi3tL91jC4Jz
+---
+ drizzle/0014_hire_demand.sql | 28 ++++++++++++++++++++++++++++
+ drizzle/meta/_journal.json   |  9 ++++++++-
+ 2 files changed, 36 insertions(+), 1 deletion(-)
+ create mode 100644 drizzle/0014_hire_demand.sql
+
+diff --git a/drizzle/0014_hire_demand.sql b/drizzle/0014_hire_demand.sql
+new file mode 100644
+index 0000000..4a6ae74
+--- /dev/null
++++ b/drizzle/0014_hire_demand.sql
+@@ -0,0 +1,28 @@
++-- What AntBox Hire reads from Trail: open client requests and projected demand, so intern intakes can be planned
++-- against them. Only the request code, client name, function, how many are still needed and by when. Nothing about
++-- the people already put forward. The view runs with trail_app's rights; hire_app gets SELECT on it alone.
++CREATE VIEW "cs"."hire_demand_v" AS
++SELECT
++  o."code",
++  coalesce(c."name", 'Unknown client') AS "client_name",
++  f."name" AS "function_name",
++  (o."type" = 'FORECAST') AS "forecast",
++  o."confidence",
++  greatest(0, o."count" - coalesce((
++    SELECT count(DISTINCT lower(d."person_name"))
++    FROM "cs"."deployments" d
++    WHERE d."opening_id" = o."id" AND d."status" <> 'DID_NOT_JOIN'
++  ), 0))::int AS "still_needed",
++  coalesce(o."needed_by", o."expected_on") AS "needed_by"
++FROM "cs"."openings" o
++JOIN "cs"."functions" f ON f."id" = o."function_id"
++LEFT JOIN "public"."trail_clients_v" c ON c."id" = o."client_account_id"
++WHERE o."kind" = 'CLIENT' AND o."status" NOT IN ('FULFILLED', 'CANCELLED');
++--> statement-breakpoint
++DO $$
++BEGIN
++  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hire_app') THEN
++    GRANT USAGE ON SCHEMA cs TO hire_app;
++    GRANT SELECT ON "cs"."hire_demand_v" TO hire_app;
++  END IF;
++END $$;
+diff --git a/drizzle/meta/_journal.json b/drizzle/meta/_journal.json
+index 488adcb..4f95640 100644
+--- a/drizzle/meta/_journal.json
++++ b/drizzle/meta/_journal.json
+@@ -99,6 +99,13 @@
+       "when": 1795989096554,
+       "tag": "0013_imports",
+       "breakpoints": true
++    },
++    {
++      "idx": 14,
++      "version": "7",
++      "when": 1796075496554,
++      "tag": "0014_hire_demand",
++      "breakpoints": true
+     }
+   ]
+-}
+\ No newline at end of file
++}
+-- 
+2.43.0
+
