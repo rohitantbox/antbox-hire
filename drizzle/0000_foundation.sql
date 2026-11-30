@@ -1,4 +1,4 @@
-CREATE SCHEMA "hire";
+CREATE SCHEMA IF NOT EXISTS "hire";
 --> statement-breakpoint
 CREATE TABLE "hire"."applications" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
