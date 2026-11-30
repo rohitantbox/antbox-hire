@@ -31,6 +31,10 @@ describe("stage moves", () => {
   it("ends any open application and reopens ended ones, but never undoes a hire", () => {
     expect(canMove("SCREENING", "REJECTED")).toBe(true);
     expect(canMove("REJECTED", "SCREENING")).toBe(true);
+    // A closed application never jumps to Offer or Hired.
+    expect(canMove("REJECTED", "HIRED")).toBe(false);
+    expect(canMove("WITHDRAWN", "HIRED")).toBe(false);
+    expect(canMove("REJECTED", "OFFER")).toBe(false);
     expect(canMove("HIRED", "REJECTED")).toBe(false);
     expect(canMove("HIRED", "INTERVIEW")).toBe(false);
   });

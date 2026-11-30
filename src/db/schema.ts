@@ -455,7 +455,14 @@ export const offers = hire.table(
     createdById: uuid("created_by_id"),
     ...timestamps,
   },
-  (t) => [index("offers_app_idx").on(t.applicationId), index("offers_status_idx").on(t.status)],
+  (t) => [
+    index("offers_app_idx").on(t.applicationId),
+    index("offers_status_idx").on(t.status),
+    // One live offer per application, even when two people draft at once.
+    uniqueIndex("offers_one_live_idx")
+      .on(t.applicationId)
+      .where(sql`status in ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT')`),
+  ],
 );
 
 // ── Referrals from People ───────────────────────────────────────────────

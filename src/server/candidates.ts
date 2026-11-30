@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, candidates, roles, settings, universities } from "@/db/schema";
+import { applications, candidates, feedback, interviews, offers, outbox, roles, settings, stageEvents, universities } from "@/db/schema";
 import { can, type Viewer } from "@/lib/permissions";
 import { isEmail, normaliseEmail, normaliseMobile, normaliseUrl, phoneKey } from "@/lib/rules";
 import { mergeSettings } from "@/lib/settings";
@@ -11,7 +11,7 @@ import { nextCode } from "./codes";
 import { HireError } from "./errors";
 import { cvContentProblem, cvProblem, deleteCv, storeCv } from "./files";
 import { employeesMatching } from "./people";
-import { visibleRoleIds } from "./scope";
+import { candidateScope, visibleRoleIds } from "./scope";
 
 export type CandidateRow = typeof candidates.$inferSelect;
 
@@ -127,8 +127,9 @@ export async function createCandidate(viewer: Viewer, raw: Record<string, unknow
         referralId: opts.referral?.id ?? null,
         referrerId: opts.referral?.referrerId ?? null,
         peopleCvFileId: opts.referral?.peopleCvFileId ?? null,
-        consentAt: opts.referral ? (opts.referral.consentAt ?? new Date()) : consent ? new Date() : null,
-        consentHow: opts.referral ? "Referrer confirmed in AntBox People" : consentHow,
+        // Consent is what was actually recorded: never assumed.
+        consentAt: opts.referral ? opts.referral.consentAt : consent ? new Date() : null,
+        consentHow: opts.referral ? (opts.referral.consentAt ? "Referrer confirmed in AntBox People" : "Not recorded in People: confirm with them first") : consentHow,
         employeeId: dups.find((d) => d.kind === "employee")?.id ?? null,
         notes: exitedNoRehire ? [fields.notes, `People marks ${exitedNoRehire.code} as not eligible for rehire.`].filter(Boolean).join("\n\n") : fields.notes,
         createdById: viewer.id,
@@ -147,6 +148,7 @@ export async function createCandidate(viewer: Viewer, raw: Record<string, unknow
 
 export async function updateCandidate(viewer: Viewer, id: string, raw: Record<string, unknown>, cv: File | null) {
   if (!can(viewer, "candidates.edit")) throw new HireError("You can't change candidates.");
+  if (!(await getCandidate(viewer, id))) throw new HireError("That candidate no longer exists.");
   const [before] = await db.select().from(candidates).where(eq(candidates.id, id)).limit(1);
   if (!before || before.erasedAt) throw new HireError("That candidate no longer exists.");
   const v = readCandidate({ ...raw, source: raw.source ?? before.source });
@@ -180,6 +182,7 @@ export async function updateCandidate(viewer: Viewer, id: string, raw: Record<st
  */
 export async function eraseCandidate(viewer: Viewer, id: string, reason: string) {
   if (!can(viewer, "candidates.edit")) throw new HireError("You can't erase candidates.");
+  if (!(await getCandidate(viewer, id))) throw new HireError("That candidate no longer exists.");
   const [c] = await db.select().from(candidates).where(eq(candidates.id, id)).limit(1);
   if (!c || c.erasedAt) throw new HireError("Already erased.");
   const [hired] = await db.select({ id: applications.id }).from(applications).where(and(eq(applications.candidateId, id), eq(applications.stage, "HIRED"))).limit(1);
@@ -212,7 +215,19 @@ export async function eraseCandidate(viewer: Viewer, id: string, reason: string)
         erasedAt: new Date(),
       })
       .where(eq(candidates.id, id));
-    await tx.update(applications).set({ rejectNote: null }).where(eq(applications.candidateId, id));
+    await tx.update(applications).set({ rejectNote: null, overrideReason: null }).where(eq(applications.candidateId, id));
+    // Everything written about them goes too; scores, stages and dates stay for the numbers.
+    const appIds = tx.select({ id: applications.id }).from(applications).where(eq(applications.candidateId, id));
+    const ivIds = tx.select({ id: interviews.id }).from(interviews).where(inArray(interviews.applicationId, appIds));
+    await tx.update(feedback).set({ strengths: null, concerns: null, notes: null }).where(inArray(feedback.interviewId, ivIds));
+    await tx.update(interviews).set({ submissionUrl: null }).where(inArray(interviews.applicationId, appIds));
+    await tx.update(stageEvents).set({ note: null }).where(inArray(stageEvents.applicationId, appIds));
+    await tx.update(offers).set({ notes: null, letterUrl: null, declineReason: null }).where(inArray(offers.applicationId, appIds));
+    // Their name in calls to other apps (labels and bodies) is replaced by their code.
+    await tx
+      .update(outbox)
+      .set({ label: sql`replace(${outbox.label}, ${c.fullName}, ${c.code})`, body: sql`replace(${outbox.body}::text, ${c.fullName}, ${c.code})::jsonb` })
+      .where(sql`${outbox.label} like ${"%" + c.fullName + "%"} or ${outbox.body}::text like ${"%" + c.fullName + "%"}`);
     await audit({ actorId: viewer.id, action: "candidate.erase", entity: "candidate", entityId: id, changes: { erased: { from: null, to: reason.slice(0, 200) || "Asked to be forgotten" } } }, tx);
   });
   await deleteCv(c.cvKey);
@@ -230,8 +245,10 @@ export async function listCandidates(
   f: { q?: string; source?: string; universityId?: string; stage?: string; roleId?: string; tag?: string; erased?: boolean; limit?: number } = {},
 ): Promise<CandidateListRow[]> {
   const ids = await visibleRoleIds(viewer);
-  if (ids && !ids.length) return [];
+  const scope = await candidateScope(viewer);
+  if (ids && !ids.length && !viewer.permissions.has("hire.campus")) return [];
   const where: SQL[] = [];
+  if (scope) where.push(scope);
   if (!f.erased) where.push(isNull(candidates.erasedAt));
   if (f.q) {
     const q = `%${f.q.trim().replace(/[%_]/g, "")}%`;
@@ -242,7 +259,6 @@ export async function listCandidates(
   if (f.universityId) where.push(eq(candidates.universityId, f.universityId));
   if (f.tag) where.push(sql`${f.tag} = any(${candidates.tags})`);
   const appWhere: SQL[] = [];
-  if (ids) appWhere.push(inArray(applications.roleId, ids));
   if (f.roleId) appWhere.push(eq(applications.roleId, f.roleId));
   if (f.stage && is.stage(f.stage)) appWhere.push(eq(applications.stage, f.stage));
   if (appWhere.length) {
@@ -268,7 +284,7 @@ export async function listCandidates(
     .select({ id: applications.id, code: applications.code, candidateId: applications.candidateId, roleId: applications.roleId, roleCode: roles.code, roleTitle: roles.title, stage: applications.stage, stageChangedAt: applications.stageChangedAt })
     .from(applications)
     .innerJoin(roles, eq(roles.id, applications.roleId))
-    .where(and(inArray(applications.candidateId, rows.map((r) => r.c.id)), ids ? inArray(applications.roleId, ids) : undefined))
+    .where(and(inArray(applications.candidateId, rows.map((r) => r.c.id)), ids ? (ids.length ? inArray(applications.roleId, ids) : sql`false`) : undefined))
     .orderBy(desc(applications.stageChangedAt));
   return rows.map((r) => ({ ...r, apps: apps.filter((a) => a.candidateId === r.c.id) }));
 }
@@ -276,21 +292,22 @@ export async function listCandidates(
 export async function getCandidate(viewer: Viewer, id: string) {
   const [row] = await db.select({ c: candidates, universityName: universities.name }).from(candidates).leftJoin(universities, eq(universities.id, candidates.universityId)).where(eq(candidates.id, id)).limit(1);
   if (!row) return null;
-  const ids = await visibleRoleIds(viewer);
-  if (ids) {
-    const [mine] = await db.select({ id: applications.id }).from(applications).where(and(eq(applications.candidateId, id), ids.length ? inArray(applications.roleId, ids) : sql`false`)).limit(1);
+  const scope = await candidateScope(viewer);
+  if (scope) {
+    const [mine] = await db.select({ id: candidates.id }).from(candidates).where(and(eq(candidates.id, id), scope)).limit(1);
     if (!mine) return null;
   }
   return row;
 }
 
 /** Candidates whose retention date has passed and who were never hired: offered for erasure on Today and in Settings. */
-export async function dueForErasure() {
+export async function dueForErasure(viewer: Viewer) {
   const today = new Date().toISOString().slice(0, 10);
+  const scope = await candidateScope(viewer);
   return db
     .select({ id: candidates.id, code: candidates.code, name: candidates.fullName, retainUntil: candidates.retainUntil })
     .from(candidates)
-    .where(and(isNull(candidates.erasedAt), sql`${candidates.retainUntil} <= ${today}`, sql`not exists (select 1 from hire.applications a where a.candidate_id = ${candidates.id} and a.stage not in ('REJECTED','WITHDRAWN'))`))
+    .where(and(scope ?? undefined, isNull(candidates.erasedAt), sql`${candidates.retainUntil} <= ${today}`, sql`not exists (select 1 from hire.applications a where a.candidate_id = ${candidates.id} and a.stage not in ('REJECTED','WITHDRAWN'))`))
     .orderBy(candidates.retainUntil)
     .limit(200);
 }

@@ -1,5 +1,5 @@
 {
-  "id": "7a1a9659-0672-4c20-9645-930c992cf028",
+  "id": "5a909408-5a79-4930-bb07-9846ccc9468b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1510,6 +1510,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "offers_one_live_idx": {
+          "name": "offers_one_live_idx",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT')",
           "concurrently": false,
           "method": "btree",
           "with": {}

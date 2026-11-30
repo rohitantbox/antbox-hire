@@ -3,8 +3,8 @@
 export function toCsv(header: string[], rows: (string | number | null | undefined)[][]): string {
   const cell = (v: string | number | null | undefined) => {
     const s = v === null || v === undefined ? "" : String(v);
-    // A leading = + - @ would run as a formula in a spreadsheet, so it is written as text.
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+    // A leading = + - @ (or a tab or carriage return before one) would run as a formula in a spreadsheet, so it is written as text.
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   return [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";

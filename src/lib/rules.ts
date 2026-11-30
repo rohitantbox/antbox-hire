@@ -58,15 +58,15 @@ export function normaliseUrl(raw: string | null | undefined): string | null {
 
 /**
  * Where an application can go from here. Forward any number of steps (skipping is allowed: an internal move may go
- * straight to interviews), back one step to undo, or end it. Ended applications can be reopened to where they were.
+ * straight to interviews), back one step to undo, or end it. Ended applications can be reopened into the process (Applied to Interviews), never to Offer or Hired.
  */
 export function canMove(from: ApplicationStage, to: ApplicationStage): boolean {
   if (from === to) return false;
+  // Hired only through an accepted offer, never by moving; and nothing leaves Hired.
+  if (to === "HIRED" || from === "HIRED") return false;
   if (to === "REJECTED" || to === "WITHDRAWN") return isOpenStage(from);
-  if (from === "HIRED") return false;
-  if (!isOpenStage(from)) return true; // reopen
-  // Hired only through an accepted offer.
-  if (to === "HIRED") return false;
+  // Reopening an ended application goes back into the process, never straight to an offer.
+  if (!isOpenStage(from)) return ["APPLIED", "SCREENING", "ASSIGNMENT", "INTERVIEW"].includes(to);
   return stageIndex(to) > stageIndex(from) || stageIndex(to) === stageIndex(from) - 1;
 }
 

@@ -5,6 +5,7 @@ import { candidates, referralIntake, roles } from "@/db/schema";
 import { peopleV, referralFilesV, referralsV } from "@/db/views";
 import { can, type Viewer } from "@/lib/permissions";
 import { audit } from "./audit";
+import { normaliseEmail, normaliseMobile } from "@/lib/rules";
 import { createCandidate, findDuplicates } from "./candidates";
 import { HireError } from "./errors";
 import { send } from "./outbox";
@@ -86,10 +87,16 @@ export async function takeIn(viewer: Actor, referralId: string, roleId: string |
 async function takeInClaimed(viewer: Actor, r: typeof referralsV.$inferSelect, roleId: string | null) {
   const referralId = r.referralId;
   const targetRole = roleId || (r.openingRef && /^[0-9a-f-]{36}$/i.test(r.openingRef) ? r.openingRef : null);
-  const dups = await findDuplicates(r.candidateEmail, r.candidateMobile);
+  // People's values may differ in case or format from ours; compare like with like.
+  const dups = await findDuplicates(normaliseEmail(r.candidateEmail), normaliseMobile(r.candidateMobile));
   const known = dups.find((d) => d.kind === "candidate");
   const employee = dups.find((d) => d.kind === "employee" && d.status !== "EXITED");
   if (employee) throw new HireError(`${employee.name} already works at AntBox (${employee.code}). Decline it as a duplicate.`);
+  if (known) {
+    const [k] = await db.select({ referrerId: candidates.referrerId }).from(candidates).where(eq(candidates.id, known.id)).limit(1);
+    // One referrer per person: a second one would have no status to follow and could sit on their panel.
+    if (k?.referrerId && k.referrerId !== r.referrerId) throw new HireError(`${known.name} (${known.code}) was already referred by someone else. Decline this one as a duplicate.`);
+  }
   const candidate = known
     ? { id: known.id }
     : await createCandidate(
@@ -115,6 +122,7 @@ async function takeInClaimed(viewer: Actor, r: typeof referralsV.$inferSelect, r
       by: viewer.name,
       body: { status: "RECEIVED", note: null, trail_talent_code: null },
     });
+  if (!app) await db.update(referralIntake).set({ lastStatusSent: "RECEIVED" }).where(eq(referralIntake.referralId, referralId));
   return { candidateId: candidate.id, applicationId: app?.id ?? null };
 }
 

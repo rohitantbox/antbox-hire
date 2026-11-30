@@ -183,7 +183,7 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
                   </tbody>
                 </DataTable>
               ) : (
-                <Empty>No scorecards yet.</Empty>
+                <Empty>Shown per interviewer once they&apos;ve given five scorecards.</Empty>
               )}
             </Panel>
             <Panel title="Thank you, referrers" description="No bonus, just credit where it's due.">

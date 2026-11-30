@@ -50,11 +50,18 @@ Rules (same as Trail):
 |---|---|
 | `hire.admin` | Everything, settings, approve offers, override rules |
 | `hire.recruiter` | Roles, candidates, pipeline, offers, referrals |
-| `hire.campus` | Universities, drives and campus candidates |
+| `hire.campus` | Universities and cohorts; intern roles; candidates who came through a university or cohort, or that they added. No export |
 | `hire.hiring_manager` | Their own roles and the people on them |
 | `hire.interviewer` | Only interviews they're on, and their feedback |
 
-Interview feedback is visible to the hiring team only: never to the candidate, their referrer, or anyone in People.
+Interview feedback is visible to the hiring team only: never to the candidate, their referrer (even if they're on the hiring team), or anyone in People.
+
+Guard rails, enforced on the server:
+- Hired only by accepting an offer; a closed application reopens into the process, never to Offer or Hired.
+- No offer or rejection after interviews until the panel has scored (admin override, logged). A held round can't be cancelled or a panelist dropped to get around it.
+- Scorecards: only after the round happened, never by the candidate's referrer, locked once anyone else on the panel has scored, and locked once the application is decided.
+- Offers: one live offer per application; none beyond the role's headcount; nobody approves their own; only admins change what decides approval (pay band, budget line, type). Accepting needs the application at Offer, and closes the person's other applications.
+- Retention dates for everyone not hired, including people never put on a role; erasing scrubs notes, scorecard text and their name in outgoing messages.
 
 ## Not in Hire
 

@@ -101,6 +101,8 @@ export async function insights(viewer: Viewer, range: Range) {
       const late = owed.filter((p) => p.interviewerId === id && !fb.some((f) => f.interviewId === p.interviewId && f.authorId === id)).length;
       return { id, name: names.get(id) ?? "Someone", given: mine.length, yes: pct(mine.filter((f) => isPositive(f.overall)).length, mine.length), panelYes: pct(others.filter((f) => isPositive(f.overall)).length, others.length), owed: late };
     })
+    // Per-person rates reveal individual votes when there are few: only with enough scorecards, and only to people who see every role.
+    .filter((i) => can(viewer, "pipeline.all") && i.given >= 5)
     .sort((a, b) => b.given - a.given);
 
   // Referrals: who refers, and how far their people get. No bonus; this is a thank-you list.
@@ -119,7 +121,8 @@ export async function insights(viewer: Viewer, range: Range) {
 
 /** Plan against reality: Finance's budget lines and Trail's demand next to what the pipeline holds. */
 export async function planVsPipeline(viewer: Viewer) {
-  if (!can(viewer, "insights.view")) return null;
+  // Company-wide: budget lines, client demand and every role. Not for people who only see some roles.
+  if (!can(viewer, "pipeline.all")) return null;
   const [budget, need, live, opps] = await Promise.all([
     budgetLines(),
     demand(),

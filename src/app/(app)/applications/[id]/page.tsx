@@ -183,7 +183,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
             {app.interviews.length ? (
               <ul className="space-y-3">
                 {app.interviews.map((iv) => {
-                  const given = iv.panel.filter((p) => p.feedback).length;
+                  const given = iv.panel.filter((p) => p.submitted).length;
                   const guests = [c.email].filter((x): x is string => !!x);
                   return (
                     <li key={iv.id} className="rounded-[14px] border border-line bg-surface p-4">
@@ -247,9 +247,9 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
                       <ul className="mt-3 flex flex-wrap gap-2">
                         {iv.panel.map((p) => (
                           <li key={p.id} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[12.5px]">
-                            {p.feedback ? <Check size={13} aria-hidden className="text-ok" /> : <Clock size={13} aria-hidden className="text-muted" />}
+                            {p.submitted ? <Check size={13} aria-hidden className="text-ok" /> : <Clock size={13} aria-hidden className="text-muted" />}
                             {p.name}
-                            {p.feedback && (!iv.panel.some((x) => x.id === user.id) || iv.panel.find((x) => x.id === user.id)?.feedback) ? <OverallBadge overall={p.feedback.overall} /> : null}
+                            {p.overall ? <OverallBadge overall={p.overall} /> : null}
                           </li>
                         ))}
                       </ul>

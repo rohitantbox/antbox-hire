@@ -21,7 +21,7 @@ export type Capability =
   /** Override a guard rail (decide before feedback is in) with a logged reason. */
   | "rules.override"
   | "roles.edit"
-  /** Every role and candidate. Without it, a hiring manager sees only their own roles. */
+  /** Every role and candidate. Without it, a hiring manager sees only their own roles, and university relations only intern roles and campus candidates. */
   | "pipeline.all"
   | "pipeline.view"
   | "pipeline.edit"
@@ -65,7 +65,8 @@ const CAPABILITIES: Record<HirePermission, readonly Capability[]> = {
     "insights.view",
     "interviews.own",
   ],
-  "hire.campus": ["pipeline.all", "pipeline.view", "pipeline.edit", "candidates.edit", "universities.view", "universities.edit", "insights.view", "interviews.own"],
+  // Campus work only: intern roles and the candidates who came through universities (see server/scope.ts).
+  "hire.campus": ["pipeline.view", "pipeline.edit", "candidates.edit", "universities.view", "universities.edit", "insights.view", "interviews.own"],
   "hire.hiring_manager": ["pipeline.view", "pipeline.edit", "offers.view", "insights.view", "interviews.own"],
   "hire.interviewer": ["interviews.own"],
 };

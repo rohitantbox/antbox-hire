@@ -126,7 +126,13 @@ export async function updateRole(viewer: Viewer & { name: string; email: string 
   if (!can(viewer, "roles.edit")) throw new HireError("Only recruiters and admins change roles.");
   const [before] = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
   if (!before) throw new HireError("That role no longer exists.");
+  // Fields not on the form (hidden from this person) keep what's saved.
+  for (const k of ["payMin", "payMax", "budgetLineId", "employmentType"] as const) if (raw[k] === undefined) raw = { ...raw, [k]: before[k] ?? "" };
   const v = readRole(raw, before);
+  // What decides whether an offer needs approval is an admin's call: a recruiter can't widen it to slip an offer through.
+  if (!can(viewer, "offers.approve") && (v.payMin !== before.payMin || v.payMax !== before.payMax || v.budgetLineId !== before.budgetLineId || v.employmentType !== before.employmentType)) {
+    throw new HireError("Only a Hire admin changes a role's pay band, budget line or type.", { payMax: "Admins only." });
+  }
   // A role fed by cohorts takes its headcount from their targets, not from the form.
   if (v.headcountFromCohorts) v.headcount = headcountFromCohorts(await db.select({ stage: cohorts.stage, target: cohorts.target }).from(cohorts).where(eq(cohorts.roleId, id)));
   const closing = (v.status === "FILLED" || v.status === "CLOSED") && LIVE_ROLE_STATUSES.includes(before.status);

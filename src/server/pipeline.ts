@@ -1,21 +1,21 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { applications, candidates, feedback, interviewPanel, interviews, offers, roles, stageEvents } from "@/db/schema";
+import { applications, candidates, feedback, interviewPanel, interviews, offers, referralIntake, roles, stageEvents } from "@/db/schema";
 import { peopleV } from "@/db/views";
 import { can, type Viewer } from "@/lib/permissions";
-import { approvalReasons, canMove, furthest, missingFeedback, unheld } from "@/lib/rules";
+import { approvalReasons, canMove, furthest, missingFeedback, normaliseUrl, unheld } from "@/lib/rules";
 import { scorecardFor } from "@/lib/settings";
 import { is, isOpenStage, referralStatusFor, STAGES, type ApplicationStage, type InterviewKind, type Overall } from "@/lib/values";
 import { audit } from "./audit";
-import { refreshRetention } from "./candidates";
+import { getCandidate, refreshRetention } from "./candidates";
 import { nextCode } from "./codes";
 import { HireError } from "./errors";
 import { send } from "./outbox";
 import { canSeeRole } from "./scope";
 import { getSettings } from "./settings";
 import { budgetLines } from "./roles";
-import { namesOf } from "./people";
+import { listActivePeople, namesOf } from "./people";
 import { hireOrigin } from "./links";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -25,6 +25,14 @@ const txt = (v: unknown, max = 500) => {
   const s = String(v ?? "").trim();
   return s ? s.slice(0, max) : null;
 };
+/** A web link someone typed, or null. Anything that isn't http(s) is refused. */
+function link(v: unknown, field: string) {
+  const raw = txt(v, 300);
+  if (!raw) return null;
+  const url = normaliseUrl(raw);
+  if (!url) throw new HireError("That isn't a web link.", { [field]: "A web link, like meet.google.com/…" });
+  return url;
+}
 
 // ── Applications ────────────────────────────────────────────────────────
 
@@ -51,6 +59,7 @@ async function requireEditable(viewer: Viewer, appId: string) {
 export async function addToRole(viewer: Actor, candidateId: string, roleId: string, opts: { cohortId?: string | null; stage?: ApplicationStage; tx?: Tx } = {}) {
   if (!can(viewer, "pipeline.edit")) throw new HireError("You can't change the pipeline.");
   if (!(await canSeeRole(viewer, roleId))) throw new HireError("That role isn't one of yours.");
+  if (!(await getCandidate(viewer, candidateId))) throw new HireError("That candidate isn't one you can see.");
   const run = async (tx: Tx) => {
     const [role] = await tx.select().from(roles).where(eq(roles.id, roleId)).limit(1);
     if (!role) throw new HireError("That role no longer exists.");
@@ -119,6 +128,7 @@ export async function moveApplication(viewer: Actor, appId: string, input: { to:
   const override = txt(input.override, 300);
   if (to === "REJECTED" && !is.rejectReason(input.rejectReason)) throw new HireError("Pick why they're not proceeding.", { rejectReason: "Pick a reason." });
   if (to === "WITHDRAWN" && input.withdrawnBy !== "US" && input.withdrawnBy !== "THEM") throw new HireError("Who pulled out?");
+  if ((to === "OFFER" || to === "REJECTED") && row.c.referrerId === viewer.id) throw new HireError("You referred this candidate, so someone else on the hiring team makes this call.");
   if (to === "OFFER" || to === "REJECTED") {
     const b = await decisionBlockers(appId);
     if (b.missing.length || b.unheld) {
@@ -148,6 +158,15 @@ export async function moveApplication(viewer: Actor, appId: string, input: { to:
   await syncReferral(appId, viewer.name);
 }
 
+async function moveCount(candidateId: string) {
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(stageEvents)
+    .innerJoin(applications, eq(applications.id, stageEvents.applicationId))
+    .where(eq(applications.candidateId, candidateId));
+  return n;
+}
+
 /** Tell People where a referred candidate has got to: the status only, never interview detail. */
 export async function syncReferral(appId: string, by: string | null) {
   const row = await loadApp(appId);
@@ -158,11 +177,16 @@ export async function syncReferral(appId: string, by: string | null) {
   const best = all.map((a) => a.stage).sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] ?? row.a.stage;
   const status = referralStatusFor(best);
   if (status === "HIRED") return; // sent by the hand-over once People has the employee
+  // Only real changes reach the referrer (People notifies them on each one).
+  const [intake] = await db.select({ last: referralIntake.lastStatusSent }).from(referralIntake).where(eq(referralIntake.referralId, row.c.referralId)).limit(1);
+  if (intake?.last === status) return;
+  await db.update(referralIntake).set({ lastStatusSent: status }).where(eq(referralIntake.referralId, row.c.referralId));
   await send({
     target: "PEOPLE",
     path: `/api/internal/referrals/${row.c.referralId}/status`,
     body: { status, note: null, trail_talent_code: row.c.code },
-    key: `referral-status:${row.c.referralId}:${status}`,
+    // Keyed on how many moves there have been, so a status that comes back (e.g. after a reopen) is sent again.
+    key: `referral-status:${row.c.referralId}:${status}:${await moveCount(row.c.id)}`,
     label: `Referral for ${row.c.fullName}: ${status.replace("_", " ").toLowerCase()}`,
     by,
   });
@@ -183,9 +207,14 @@ export async function scheduleInterview(viewer: Actor, appId: string, raw: Recor
   if (when && Number.isNaN(scheduledAt?.getTime())) errors.scheduledAt = "Pick a date and time.";
   if (kind !== "ASSIGNMENT" && !scheduledAt) errors.scheduledAt = "When is it?";
   const dueOn = txt(raw.dueOn, 10);
+  if (dueOn && !/^\d{4}-\d{2}-\d{2}$/.test(dueOn)) errors.dueOn = "Pick a date.";
   if (kind === "ASSIGNMENT" && !dueOn) errors.dueOn = "When is it due?";
   const panel = [...new Set(panelIds.filter(Boolean))];
   if (!panel.length) errors.panel = kind === "ASSIGNMENT" ? "Who reviews it?" : "Who's on the panel?";
+  if (panel.length) {
+    const active = new Set((await listActivePeople()).map((p) => p.id));
+    if (panel.some((p) => !active.has(p))) errors.panel = "Everyone on the panel must be at AntBox now.";
+  }
   // Conflict of interest: whoever referred them can't judge them.
   if (row.c.referrerId && panel.includes(row.c.referrerId)) errors.panel = "Their referrer can't sit on their panel.";
   if (Object.keys(errors).length) throw new HireError("Check the highlighted fields.", errors);
@@ -201,8 +230,8 @@ export async function scheduleInterview(viewer: Actor, appId: string, raw: Recor
         name: name!,
         scheduledAt,
         durationMins: Math.min(240, Math.max(10, duration)),
-        meetingUrl: txt(raw.meetingUrl, 300),
-        briefUrl: txt(raw.briefUrl, 300),
+        meetingUrl: link(raw.meetingUrl, "meetingUrl"),
+        briefUrl: link(raw.briefUrl, "briefUrl"),
         dueOn: dueOn,
         createdById: viewer.id,
       })
@@ -243,22 +272,29 @@ export async function updateInterview(viewer: Actor, id: string, raw: Record<str
   const set: Partial<typeof interviews.$inferInsert> = {};
   if (raw.status !== undefined) {
     if (!is.interviewStatus(raw.status)) throw new HireError("Pick a status.");
-    // A panel member can say it happened or they didn't show; cancelling is the hiring team's call.
-    if (!editor && !["DONE", "NO_SHOW"].includes(raw.status)) throw new HireError("Only the hiring team can cancel or reopen a round.");
+    // A panel member can say a scheduled round happened or they didn't show; anything else is the hiring team's call.
+    if (!editor && !(row.i.status === "SCHEDULED" && ["DONE", "NO_SHOW"].includes(raw.status))) throw new HireError("Only the hiring team can cancel or reopen a round.");
     if (!isOpenStage(row.a.stage)) throw new HireError("This application has ended.");
+    // A round that happened stays happened: changing it would wipe the feedback it's owed (and the decision rule).
+    if (row.i.status === "DONE" && raw.status !== "DONE") {
+      const [given] = await db.select({ id: feedback.id }).from(feedback).where(eq(feedback.interviewId, id)).limit(1);
+      if (given) throw new HireError("Scorecards are in for this round, so it stays held.");
+      if (!can(viewer, "rules.override")) throw new HireError("Only a Hire admin can undo a round that was held.");
+    }
     set.status = raw.status;
   }
   if (raw.submissionUrl !== undefined) {
-    set.submissionUrl = txt(raw.submissionUrl, 300);
+    set.submissionUrl = link(raw.submissionUrl, "submissionUrl");
     set.submittedAt = set.submissionUrl ? new Date() : null;
     if (set.submissionUrl && row.i.kind === "ASSIGNMENT" && !set.status) set.status = "DONE";
   }
   if (editor && raw.scheduledAt !== undefined) {
+    if (row.i.status !== "SCHEDULED") throw new HireError("Only a scheduled round can be moved.");
     const when = txt(raw.scheduledAt, 40);
     set.scheduledAt = when ? new Date(`${when}:00+05:30`) : null;
     if (set.scheduledAt && Number.isNaN(set.scheduledAt.getTime())) throw new HireError("Pick a date and time.");
   }
-  if (editor && raw.meetingUrl !== undefined) set.meetingUrl = txt(raw.meetingUrl, 300);
+  if (editor && raw.meetingUrl !== undefined) set.meetingUrl = link(raw.meetingUrl, "meetingUrl");
   if (!Object.keys(set).length) return;
   await db.transaction(async (tx) => {
     await tx.update(interviews).set(set).where(eq(interviews.id, id));
@@ -276,6 +312,11 @@ export async function setPanel(viewer: Actor, interviewId: string, panelIds: str
   if (row.c.referrerId && panel.includes(row.c.referrerId)) throw new HireError("Their referrer can't sit on their panel.");
   const done = await db.select({ authorId: feedback.authorId }).from(feedback).where(eq(feedback.interviewId, interviewId));
   const keep = new Set([...panel, ...done.map((d) => d.authorId)]);
+  // Dropping someone who still owes feedback on a held round would skip the decision rule: admins only.
+  if (row.i.status === "DONE") {
+    const before = await db.select({ id: interviewPanel.interviewerId }).from(interviewPanel).where(eq(interviewPanel.interviewId, interviewId));
+    if (before.some((b) => !keep.has(b.id)) && !can(viewer, "rules.override")) throw new HireError("Only a Hire admin can take someone off a round they still owe feedback on.");
+  }
   await db.transaction(async (tx) => {
     await tx.delete(interviewPanel).where(eq(interviewPanel.interviewId, interviewId));
     await tx.insert(interviewPanel).values([...keep].map((p) => ({ interviewId, interviewerId: p })));
@@ -317,6 +358,11 @@ export async function submitFeedback(viewer: Actor, interviewId: string, raw: Re
   if (!strengths && !concerns) errors.strengths = "Say what you saw: a strength or a concern, with evidence.";
   if (Object.keys(errors).length) throw new HireError("Finish the scorecard.", errors);
   const [before] = await db.select().from(feedback).where(and(eq(feedback.interviewId, interviewId), eq(feedback.authorId, viewer.id))).limit(1);
+  // You can change your scorecard only until someone else on the panel has submitted (after that you've seen theirs).
+  if (before) {
+    const [other] = await db.select({ id: feedback.id }).from(feedback).where(and(eq(feedback.interviewId, interviewId), sql`${feedback.authorId} <> ${viewer.id}`)).limit(1);
+    if (other) throw new HireError("Others on the panel have scored since, so your scorecard is locked. Add anything new as a note on the application.");
+  }
   await db.transaction(async (tx) => {
     const values = { scores, overall, strengths, concerns, notes: txt(raw.notes, 3000) };
     if (before) await tx.update(feedback).set({ ...values, editedAt: new Date() }).where(eq(feedback.id, before.id));
@@ -346,6 +392,8 @@ export async function interviewDetail(viewer: Viewer, id: string) {
   if (!row) return null;
   const panel = await db.select().from(interviewPanel).where(eq(interviewPanel.interviewId, id));
   const onPanel = panel.some((p) => p.interviewerId === viewer.id);
+  // The referrer never sees feedback on the person they referred, even if they're on the hiring team.
+  if (row.c.referrerId === viewer.id) return null;
   const team = can(viewer, "pipeline.view") && (await canSeeRole(viewer, row.r.id));
   if (!onPanel && !team) return null;
   const all = await db.select().from(feedback).where(eq(feedback.interviewId, id)).orderBy(asc(feedback.submittedAt));
@@ -384,16 +432,26 @@ export async function myInterviews(viewer: Viewer, opts: { include?: "open" | "a
 }
 
 /** Every interview on an application with its panel and (for the hiring team) the feedback summary. */
-export async function applicationInterviews(appId: string) {
+export async function applicationInterviews(appId: string, viewer: Viewer, referrerId: string | null = null) {
   const ivs = await db.select().from(interviews).where(eq(interviews.applicationId, appId)).orderBy(asc(sql`coalesce(${interviews.scheduledAt}, ${interviews.createdAt})`));
   if (!ivs.length) return [];
   const panel = await db.select().from(interviewPanel).where(inArray(interviewPanel.interviewId, ivs.map((i) => i.id)));
   const fb = await db.select().from(feedback).where(inArray(feedback.interviewId, ivs.map((i) => i.id)));
   const names = await namesOf([...panel.map((p) => p.interviewerId)]);
-  return ivs.map((i) => ({
-    ...i,
-    panel: panel.filter((p) => p.interviewId === i.id).map((p) => ({ id: p.interviewerId, name: names.get(p.interviewerId) ?? "Someone", feedback: fb.find((f) => f.interviewId === i.id && f.authorId === p.interviewerId) ?? null })),
-  }));
+  return ivs.map((i) => {
+    const seats = panel.filter((p) => p.interviewId === i.id);
+    // Only the overall call leaves the server, and only to people allowed to see it: not the referrer, and not a
+    // panelist who still owes their own scorecard on this round.
+    const owes = seats.some((p) => p.interviewerId === viewer.id) && !fb.some((f) => f.interviewId === i.id && f.authorId === viewer.id);
+    const hide = owes || referrerId === viewer.id;
+    return {
+      ...i,
+      panel: seats.map((p) => {
+        const f = fb.find((x) => x.interviewId === i.id && x.authorId === p.interviewerId);
+        return { id: p.interviewerId, name: names.get(p.interviewerId) ?? "Someone", submitted: !!f, overall: f && !hide ? f.overall : null };
+      }),
+    };
+  });
 }
 
 // ── Application detail ──────────────────────────────────────────────────
@@ -403,7 +461,7 @@ export async function getApplication(viewer: Viewer, id: string) {
   if (!row || !can(viewer, "pipeline.view") || !(await canSeeRole(viewer, row.r.id))) return null;
   const [events, ivs, offerRows, blockers] = await Promise.all([
     db.select().from(stageEvents).where(eq(stageEvents.applicationId, id)).orderBy(desc(stageEvents.at)),
-    applicationInterviews(id),
+    applicationInterviews(id, viewer, row.c.referrerId),
     db.select().from(offers).where(eq(offers.applicationId, id)).orderBy(desc(offers.createdAt)),
     decisionBlockers(id),
   ]);
@@ -431,7 +489,7 @@ export async function roleBoard(viewer: Viewer, roleId: string) {
   const owes = new Set(seats.map((x) => x.interviewId).filter((id) => !fb.some((f) => f.interviewId === id && f.authorId === viewer.id)));
   return rows.map((r) => {
     const mine = ivs.filter((i) => i.applicationId === r.a.id);
-    const hidden = mine.some((i) => owes.has(i.id));
+    const hidden = mine.some((i) => owes.has(i.id)) || r.c.referrerId === viewer.id;
     const votes = hidden ? [] : fb.filter((f) => mine.some((i) => i.id === f.interviewId)).map((f) => f.overall);
     const next = mine.filter((i) => i.status === "SCHEDULED" && i.scheduledAt && i.scheduledAt > new Date()).sort((x, y) => x.scheduledAt!.getTime() - y.scheduledAt!.getTime())[0];
     return { ...r, votes, nextInterview: next?.scheduledAt ?? null };
@@ -487,7 +545,7 @@ export async function draftOffer(viewer: Actor, appId: string, raw: Record<strin
         joiningDate: joiningDate!,
         endDate,
         approvalReasons: reasons,
-        letterUrl: txt(raw.letterUrl, 300),
+        letterUrl: link(raw.letterUrl, "letterUrl"),
         notes: txt(raw.notes, 1000),
         createdById: viewer.id,
       })
@@ -543,22 +601,39 @@ export async function offerAction(viewer: Actor, offerId: string, action: OfferA
     withdraw: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"],
   };
   if (!allowed[action].includes(o.status)) throw new HireError("That offer has already moved on. Refresh the page.");
+  if (row.c.referrerId === viewer.id && action !== "withdraw") throw new HireError("You referred this candidate, so someone else handles their offer.");
+  if (action === "accepted") {
+    if (row.a.stage !== "OFFER") throw new HireError("Their application isn't at Offer any more. Move it back to Offer first.");
+    if (row.r.status === "CLOSED") throw new HireError(`${row.r.code} is closed.`);
+    const [elsewhere] = await db
+      .select({ code: roles.code })
+      .from(applications)
+      .innerJoin(roles, eq(roles.id, applications.roleId))
+      .where(and(eq(applications.candidateId, row.c.id), eq(applications.stage, "HIRED")))
+      .limit(1);
+    if (elsewhere) throw new HireError(`They're already hired for ${elsewhere.code}.`);
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(applications).where(and(eq(applications.roleId, row.r.id), eq(applications.stage, "HIRED")));
+    if (n >= row.r.headcount && !can(viewer, "rules.override")) throw new HireError(`${row.r.code} already has its ${row.r.headcount} hire${row.r.headcount === 1 ? "" : "s"}. Raise the headcount, or ask a Hire admin.`);
+  }
   // Four eyes: whoever made an offer that needs approval can't approve it.
   if (action === "approve" && o.createdById === viewer.id && !(await getSettings()).allow_self_approval) throw new HireError("You made this offer, so another admin approves it.");
   const next = { approve: "APPROVED", send_back: "WITHDRAWN", sent: "SENT", accepted: "ACCEPTED", declined: "DECLINED", withdraw: "WITHDRAWN" }[action] as typeof o.status;
   const reason = txt(raw.reason, 300);
   if ((action === "declined" || action === "send_back") && !reason) throw new HireError("Say why.", { reason: "Say why." });
   await db.transaction(async (tx) => {
-    await tx
+    // Only from the status we checked: a second click (or a second person) finds it already moved.
+    const moved = await tx
       .update(offers)
       .set({
         status: next,
         ...(action === "approve" ? { approvedById: viewer.id, approvedAt: new Date() } : {}),
-        ...(action === "sent" ? { sentAt: new Date(), letterUrl: txt(raw.letterUrl, 300) ?? o.letterUrl } : {}),
+        ...(action === "sent" ? { sentAt: new Date(), letterUrl: link(raw.letterUrl, "letterUrl") ?? o.letterUrl } : {}),
         ...(action === "accepted" || action === "declined" ? { respondedAt: new Date() } : {}),
         ...(action === "declined" || action === "send_back" ? { declineReason: reason } : {}),
       })
-      .where(eq(offers.id, offerId));
+      .where(and(eq(offers.id, offerId), eq(offers.status, o.status)))
+      .returning({ id: offers.id });
+    if (!moved.length) throw new HireError("That offer has just been changed by someone else. Refresh the page.");
     if (action === "accepted") {
       await tx.update(applications).set({ stage: "HIRED", furthestStage: "HIRED", stageChangedAt: new Date(), hiredAt: new Date() }).where(eq(applications.id, row.a.id));
       await tx.insert(stageEvents).values({ applicationId: row.a.id, fromStage: row.a.stage, toStage: "HIRED", note: `Accepted ${o.code}`, byId: viewer.id });

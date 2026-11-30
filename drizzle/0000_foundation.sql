@@ -338,6 +338,7 @@ CREATE INDEX "interviews_app_idx" ON "hire"."interviews" USING btree ("applicati
 CREATE INDEX "interviews_when_idx" ON "hire"."interviews" USING btree ("scheduled_at");--> statement-breakpoint
 CREATE INDEX "offers_app_idx" ON "hire"."offers" USING btree ("application_id");--> statement-breakpoint
 CREATE INDEX "offers_status_idx" ON "hire"."offers" USING btree ("status");--> statement-breakpoint
+CREATE UNIQUE INDEX "offers_one_live_idx" ON "hire"."offers" USING btree ("application_id") WHERE status in ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT');--> statement-breakpoint
 CREATE INDEX "outbox_status_idx" ON "hire"."outbox" USING btree ("status","target");--> statement-breakpoint
 CREATE INDEX "roles_status_idx" ON "hire"."roles" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "roles_hm_idx" ON "hire"."roles" USING btree ("hiring_manager_id");--> statement-breakpoint

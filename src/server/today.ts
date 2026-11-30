@@ -47,7 +47,7 @@ export async function today(viewer: Viewer) {
     listOffers(viewer),
     can(viewer, "referrals.triage") ? waitingTooLong(viewer).then(async (late) => ({ late, all: late })) : Promise.resolve({ late: [], all: [] }),
     campusAgenda(viewer),
-    can(viewer, "candidates.edit") ? dueForErasure() : Promise.resolve([]),
+    can(viewer, "candidates.edit") ? dueForErasure(viewer) : Promise.resolve([]),
     currentPlan(viewer),
   ]);
   const now = Date.now();
